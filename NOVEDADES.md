@@ -1,4 +1,8 @@
-## Synapse 0.1 — primera versión
+## Synapse 0.1
+
+**En esta versión:** el saludo y la barra de captura ocupan todo el ancho. Las pestañas laterales vienen activadas y se pueden ocultar en Personalizar › Qué aparece en tu inicio › Pestañas laterales.
+
+### Primera versión
 
 **Para instalar:** descarga el archivo `.apk` de abajo en tu teléfono Android y ábrelo. Si Android lo pide, permite instalar apps de esta fuente.
 

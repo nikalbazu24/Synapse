@@ -22,6 +22,8 @@ class PantallaInicio extends StatefulWidget {
   State<PantallaInicio> createState() => _PantallaInicioState();
 }
 
+const double _anchoPestanas = 26;
+
 class _PantallaInicioState extends State<PantallaInicio> {
   final _scroll = ScrollController();
   bool _menuAbierto = false;
@@ -57,13 +59,18 @@ class _PantallaInicioState extends State<PantallaInicio> {
         final t = Tinta.de(context);
         final raices = almacen.raices;
         var orden = 0;
+        // El saludo y la barra de captura usan todo el ancho; lo de abajo deja
+        // sitio a las pestañas laterales cuando están activadas.
+        Widget junto(Widget w) => ajustes.verPestanas
+            ? Padding(padding: const EdgeInsets.only(right: _anchoPestanas), child: w)
+            : w;
         final bloques = <Widget>[
           Aparecer(orden: orden++, child: _encabezado(t)),
           if (ajustes.verCaptura) Aparecer(orden: orden++, child: _barraCaptura(t)),
-          if (ajustes.verHoy) Aparecer(orden: orden++, child: _hoy(t)),
-          if (ajustes.verEspacios) Aparecer(orden: orden++, child: _espacios(t, raices)),
-          if (ajustes.verColecciones) Aparecer(orden: orden++, child: _colecciones(t)),
-          Aparecer(orden: orden++, child: _recientes(t)),
+          if (ajustes.verHoy) Aparecer(orden: orden++, child: junto(_hoy(t))),
+          if (ajustes.verEspacios) Aparecer(orden: orden++, child: junto(_espacios(t, raices))),
+          if (ajustes.verColecciones) Aparecer(orden: orden++, child: junto(_colecciones(t))),
+          Aparecer(orden: orden++, child: junto(_recientes(t))),
         ];
 
         return Scaffold(
@@ -77,7 +84,7 @@ class _PantallaInicioState extends State<PantallaInicio> {
               child: Stack(children: [
                 ListView.separated(
                   controller: _scroll,
-                  padding: EdgeInsets.fromLTRB(20, 16, ajustes.verPestanas ? 46 : 20, 120),
+                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 120),
                   itemCount: bloques.length,
                   separatorBuilder: (_, __) => const SizedBox(height: 18),
                   itemBuilder: (_, i) => bloques[i],
@@ -85,7 +92,7 @@ class _PantallaInicioState extends State<PantallaInicio> {
                 if (ajustes.verPestanas)
                   Positioned(
                     right: 0,
-                    top: 150,
+                    top: ajustes.verCaptura ? 176 : 104,
                     child: PestanasEspacios(
                       espacios: raices,
                       onElegir: _abrirEspacio,
