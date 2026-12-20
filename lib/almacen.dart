@@ -163,7 +163,9 @@ class Almacen extends ChangeNotifier {
     final d = _dir;
     if (d != null) {
       final f = File('${d.path}/notas/${n.id}.md');
-      f.exists().then((e) => e ? f.delete() : null);
+      f.exists().then((existe) {
+        if (existe) f.delete();
+      });
     }
   }
 
