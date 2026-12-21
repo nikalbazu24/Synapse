@@ -128,3 +128,18 @@ for estilos in pathlib.Path("android/app/src/main/res").rglob("styles.xml"):
     texto = texto.replace("@android:style/Theme.Black.NoTitleBar", "Theme.AppCompat.NoActionBar")
     estilos.write_text(texto, encoding="utf-8")
     print(estilos, "con temas AppCompat")
+
+# ML Kit trae opciones para otros alfabetos (chino, japonés, etc.) que no usamos:
+# se le dice a R8 que no las exija al compilar la versión final.
+reglas = pathlib.Path("android/app/proguard-rules.pro")
+extra = """
+-dontwarn com.google.mlkit.vision.text.chinese.**
+-dontwarn com.google.mlkit.vision.text.devanagari.**
+-dontwarn com.google.mlkit.vision.text.japanese.**
+-dontwarn com.google.mlkit.vision.text.korean.**
+-keep class com.google.mlkit.** { *; }
+"""
+actual = reglas.read_text(encoding="utf-8") if reglas.exists() else ""
+if "mlkit" not in actual:
+    reglas.write_text(actual + extra, encoding="utf-8")
+    print("proguard-rules.pro listo")
