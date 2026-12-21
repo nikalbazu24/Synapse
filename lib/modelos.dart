@@ -20,7 +20,7 @@ class ItemLista {
 }
 
 /// Tipo de bloque dentro de una nota.
-enum TipoBloque { texto, casillas, audio, dibujo }
+enum TipoBloque { texto, casillas, audio, dibujo, imagen }
 
 /// Un trazo de dibujo. Los puntos van de 0 a 1 para verse igual en cualquier pantalla.
 class Trazo {
@@ -67,7 +67,7 @@ class Bloque {
   String texto;
   List<ItemLista> items;
 
-  /// Nombre del archivo de audio dentro de la carpeta de audios.
+  /// Nombre del archivo (audio o foto) dentro de su carpeta.
   String? archivo;
   int duracionMs;
   List<Trazo> trazos;
@@ -75,7 +75,7 @@ class Bloque {
   bool get estaVacio => switch (tipo) {
         TipoBloque.texto => texto.trim().isEmpty,
         TipoBloque.casillas => items.every((i) => i.texto.trim().isEmpty),
-        TipoBloque.audio => archivo == null,
+        TipoBloque.audio || TipoBloque.imagen => archivo == null,
         TipoBloque.dibujo => trazos.isEmpty,
       };
 
@@ -177,6 +177,7 @@ class Nota {
     if (linea.isEmpty) {
       if (tieneAudio) return 'Audio';
       if (tieneDibujo) return 'Dibujo';
+      if (bloques.any((b) => b.tipo == TipoBloque.imagen)) return 'Foto';
     }
     return linea.length > 60 ? '${linea.substring(0, 60)}…' : linea;
   }
@@ -251,6 +252,8 @@ class Nota {
           if (bl.archivo != null) b.writeln('[Audio](../audio/${bl.archivo})\n');
         case TipoBloque.dibujo:
           if (bl.trazos.isNotEmpty) b.writeln('_(Dibujo a mano)_\n');
+        case TipoBloque.imagen:
+          if (bl.archivo != null) b.writeln('![Foto](../fotos/${bl.archivo})\n');
       }
     }
     return b.toString();

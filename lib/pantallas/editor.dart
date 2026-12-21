@@ -16,6 +16,7 @@ import '../widgets/papel.dart';
 import '../widgets/texto_formato.dart';
 import '../servicios/recordatorios.dart';
 import 'dibujo.dart';
+import 'foto.dart';
 import 'recordatorio.dart';
 import 'sugerencia.dart';
 
@@ -30,6 +31,8 @@ class PantallaEditor extends StatefulWidget {
     this.tipoNuevo = TipoNota.texto,
     this.espacioInicial,
     this.textoInicial,
+    this.notaNueva,
+    this.aviso,
   });
 
   final Nota? nota;
@@ -38,6 +41,12 @@ class PantallaEditor extends StatefulWidget {
 
   /// Texto dictado por voz que llega desde la pantalla de grabación.
   final String? textoInicial;
+
+  /// Nota armada fuera del editor (por ejemplo, desde una foto), aún sin guardar.
+  final Nota? notaNueva;
+
+  /// Mensaje para mostrar al abrir.
+  final String? aviso;
 
   @override
   State<PantallaEditor> createState() => _PantallaEditorState();
@@ -74,6 +83,7 @@ class _PantallaEditorState extends State<PantallaEditor> {
     super.initState();
     _esNueva = widget.nota == null;
     _nota = widget.nota ??
+        widget.notaNueva ??
         Nota(
           id: almacen.nuevoId(),
           tipo: widget.tipoNuevo,
@@ -85,6 +95,12 @@ class _PantallaEditorState extends State<PantallaEditor> {
     _espacioManual = _nota.espacioId != null;
     _titulo = TextEditingController(text: _nota.titulo)..addListener(_alCambiar);
     if (_nota.textoCompleto.trim().isNotEmpty) _pensar();
+    final aviso = widget.aviso;
+    if (aviso != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(aviso)));
+      });
+    }
     if (_esNueva && widget.tipoNuevo == TipoNota.lista) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         final primero = _nota.items.isEmpty ? null : _nota.items.first;
@@ -225,6 +241,14 @@ class _PantallaEditorState extends State<PantallaEditor> {
       if (_nota.bloques.isEmpty) _nota.bloques.add(Bloque.texto());
       if (_activo == b) _activo = null;
     });
+    if (b.tipo == TipoBloque.imagen && b.archivo != null) {
+      almacen.carpetaFotos().then((c) {
+        final f = File('$c/${b.archivo}');
+        f.exists().then((e) {
+          if (e) f.delete();
+        });
+      });
+    }
     if (b.tipo == TipoBloque.audio && b.archivo != null) {
       almacen.carpetaAudio().then((c) {
         final f = File('$c/${b.archivo}');
@@ -322,6 +346,37 @@ class _PantallaEditorState extends State<PantallaEditor> {
     } else if (trazos.isNotEmpty) {
       _insertar(Bloque(tipo: TipoBloque.dibujo, trazos: trazos));
     }
+  }
+
+  Future<void> _foto() async {
+    if (_dictando) await _pararDictado();
+    if (!mounted) return;
+    FocusScope.of(context).unfocus();
+    final galeria = await showModalBottomSheet<bool>(
+      context: context,
+      showDragHandle: true,
+      backgroundColor: Tinta.de(context).superficie,
+      builder: (c) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          ListTile(leading: const Icon(Icons.photo_camera_outlined), title: const Text('Tomar foto'), onTap: () => Navigator.pop(c, false)),
+          ListTile(leading: const Icon(Icons.photo_library_outlined), title: const Text('Elegir de la galería'), onTap: () => Navigator.pop(c, true)),
+        ]),
+      ),
+    );
+    if (galeria == null) return;
+    final r = await tomarYLeerFoto(galeria: galeria);
+    if (r == null || !mounted) return;
+    final (archivo, lectura) = r;
+    _insertar(Bloque(tipo: TipoBloque.imagen, archivo: archivo));
+    final texto = [lectura.titulo, lectura.texto].where((s) => s.trim().isNotEmpty).join('\n');
+    if (texto.isNotEmpty) _insertar(Bloque.texto(texto));
+    if (_titulo.text.trim().isEmpty && lectura.titulo.isNotEmpty) _titulo.text = lectura.titulo;
+    var aviso = texto.isEmpty ? 'Foto agregada. No encontré texto en ella.' : 'Sinapsis leyó la foto y agregó el texto.';
+    if (lectura.fecha != null && _nota.recordatorio == null) {
+      setState(() => _nota.recordatorio = lectura.fecha!.fecha);
+      aviso += ' Recordatorio: ${describirFecha(lectura.fecha!.fecha)}.';
+    }
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(aviso)));
   }
 
   Future<void> _grabar() async {
@@ -760,6 +815,24 @@ class _PantallaEditorState extends State<PantallaEditor> {
             onBorrar: () => _quitar(b),
           ),
         );
+      case TipoBloque.imagen:
+        return GestureDetector(
+          onLongPress: () => _opcionesBloque(b),
+          child: FutureBuilder<String>(
+            future: almacen.carpetaFotos(),
+            builder: (context, carpeta) => ClipRRect(
+              borderRadius: BorderRadius.circular(ajustes.radio * 0.8),
+              child: carpeta.hasData
+                  ? Image.file(
+                      File('${carpeta.data}/${b.archivo}'),
+                      fit: BoxFit.cover,
+                      semanticLabel: 'Foto de la nota',
+                      errorBuilder: (_, __, ___) => Container(height: 80, color: t.borde, alignment: Alignment.center, child: const Text('No se encontró la foto')),
+                    )
+                  : Container(height: 160, color: t.borde),
+            ),
+          ),
+        );
       case TipoBloque.dibujo:
         return GestureDetector(
           onTap: () => _dibujar(b),
@@ -923,6 +996,7 @@ class _PantallaEditorState extends State<PantallaEditor> {
                   activo: _dictando, color: coral),
               herramienta(Icons.graphic_eq_rounded, 'Grabar audio', _grabar),
               herramienta(Icons.brush_outlined, 'Dibujar', () => _dibujar()),
+              herramienta(Icons.document_scanner_outlined, 'Foto: Sinapsis la lee', _foto),
             ]),
           ),
         ]),

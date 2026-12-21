@@ -12,6 +12,7 @@ import 'actualizar.dart';
 import 'desbloqueo.dart';
 import 'editor.dart';
 import 'espacios.dart';
+import 'foto.dart';
 import 'lista_notas.dart';
 import 'nuevo_espacio.dart';
 import 'personalizar.dart';
@@ -159,6 +160,14 @@ class _PantallaInicioState extends State<PantallaInicio> {
                 child: Text('Captura algo…',
                     style: TextStyle(fontSize: 15, color: t.textoBarra.withValues(alpha: 0.7))),
               ),
+              _BotonCuadrado(
+                icono: Icons.document_scanner_outlined,
+                etiqueta: 'Foto: Sinapsis la lee',
+                fondo: t.textoBarra.withValues(alpha: 0.12),
+                color: t.textoBarra,
+                onTap: () => _ir(const PantallaFoto()),
+              ),
+              const SizedBox(width: 8),
               _BotonCuadrado(
                 icono: Icons.mic_none_rounded,
                 etiqueta: 'Dictar nota',
@@ -344,6 +353,7 @@ class _PantallaInicioState extends State<PantallaInicio> {
       (Icons.notes_rounded, 'Texto', () => _ir(PantallaEditor(tipoNuevo: TipoNota.texto))),
       (Icons.checklist_rounded, 'Lista', () => _ir(PantallaEditor(tipoNuevo: TipoNota.lista))),
       (Icons.mic_none_rounded, 'Voz', () => _ir(const PantallaVoz())),
+      (Icons.document_scanner_outlined, 'Foto', () => _ir(const PantallaFoto())),
     ];
     return Positioned(
       right: 0,

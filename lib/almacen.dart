@@ -95,6 +95,14 @@ class Almacen extends ChangeNotifier {
 
   String nuevoId() => _nuevoId();
 
+  /// Carpeta donde se guardan las fotos de las notas.
+  Future<String> carpetaFotos() async {
+    final base = _dir?.path ?? '${(await getApplicationDocumentsDirectory()).path}/synapse';
+    final f = Directory('$base/fotos');
+    if (!await f.exists()) await f.create(recursive: true);
+    return f.path;
+  }
+
   /// Carpeta donde se guardan los audios de las notas.
   Future<String> carpetaAudio() async {
     var d = _dir;

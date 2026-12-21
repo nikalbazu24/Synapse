@@ -10,6 +10,7 @@ import 'errores.dart';
 import 'modelos.dart';
 import 'pantallas/desbloqueo.dart';
 import 'pantallas/editor.dart';
+import 'pantallas/foto.dart';
 import 'pantallas/inicio.dart';
 import 'pantallas/voz.dart';
 import 'servicios/actualizador.dart';
@@ -85,6 +86,8 @@ class _SynapseAppState extends State<SynapseApp> {
         switch (tipo) {
           case 'voz':
             nav.push(MaterialPageRoute(builder: (_) => const PantallaVoz()));
+          case 'foto':
+            nav.push(MaterialPageRoute(builder: (_) => const PantallaFoto()));
           case 'lista':
             nav.push(MaterialPageRoute(builder: (_) => PantallaEditor(tipoNuevo: TipoNota.lista)));
           default:
@@ -95,6 +98,7 @@ class _SynapseAppState extends State<SynapseApp> {
         ShortcutItem(type: 'texto', localizedTitle: 'Nota de texto'),
         ShortcutItem(type: 'voz', localizedTitle: 'Nota de voz'),
         ShortcutItem(type: 'lista', localizedTitle: 'Lista rápida'),
+        ShortcutItem(type: 'foto', localizedTitle: 'Foto: Sinapsis la lee'),
       ]);
     } catch (_) {
       // En computadores no hay accesos directos; no pasa nada.

@@ -38,7 +38,32 @@ FechaDetectada? detectarFecha(String texto, DateTime ahora) {
   final diaSemana = RegExp(r'\b(el |este |proximo )?(lunes|martes|miercoles|jueves|viernes|sabado|domingo)\b').firstMatch(t);
 
   final base = DateTime(ahora.year, ahora.month, ahora.day);
-  if (pasado != null) {
+  const meses = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+  final conMes = RegExp(r'\b(\d{1,2}) de (enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre)(?: (?:de|del) (\d{4}))?').firstMatch(t);
+  final numerica = RegExp(r'\b(\d{1,2})[/-](\d{1,2})(?:[/-](\d{2,4}))?\b').firstMatch(t);
+  DateTime? explicita;
+  if (conMes != null) {
+    final m = conMes.group(2) == 'setiembre' ? 9 : meses.indexOf(conMes.group(2)!) + 1;
+    final a = int.tryParse(conMes.group(3) ?? '') ?? ahora.year;
+    explicita = DateTime(a, m, int.parse(conMes.group(1)!));
+    frase = 'el ${conMes.group(1)} de ${conMes.group(2)}';
+  } else if (numerica != null) {
+    final d = int.parse(numerica.group(1)!);
+    final m = int.parse(numerica.group(2)!);
+    var a = int.tryParse(numerica.group(3) ?? '') ?? ahora.year;
+    if (a < 100) a += 2000;
+    if (d >= 1 && d <= 31 && m >= 1 && m <= 12) {
+      explicita = DateTime(a, m, d);
+      frase = 'el ${d.toString().padLeft(2, '0')}/${m.toString().padLeft(2, '0')}';
+    }
+  }
+  if (explicita != null) {
+    // Sin año escrito y ya pasó: es del próximo año.
+    if (explicita.isBefore(base) && (conMes?.group(3) ?? numerica?.group(3)) == null) {
+      explicita = DateTime(explicita.year + 1, explicita.month, explicita.day);
+    }
+    dia = explicita;
+  } else if (pasado != null) {
     dia = base.add(const Duration(days: 2));
     frase = 'pasado mañana';
   } else if (manana != null && !RegExp(r'\b(de la|en la|por la) manana\b').hasMatch(t.substring(0, manana.end))) {

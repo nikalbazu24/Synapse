@@ -34,4 +34,14 @@ void main() {
     final f = detectarFecha('el viernes a las 9 de la mañana', ahora)!;
     expect(f.fecha, DateTime(2026, 12, 25, 9, 0));
   });
+
+  test('fecha escrita en un papel: 24 de diciembre a las 10:30', () {
+    final f = detectarFecha('Citación apoderados 24 de diciembre, 10:30 hrs. Sala 3', ahora)!;
+    expect(f.fecha, DateTime(2026, 12, 24, 10, 30));
+  });
+
+  test('fecha con números: 05/01 a las 9', () {
+    final f = detectarFecha('Control médico 05/01 a las 9', ahora)!;
+    expect(f.fecha, DateTime(2027, 1, 5, 9, 0));
+  });
 }
