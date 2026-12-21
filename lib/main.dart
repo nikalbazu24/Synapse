@@ -12,6 +12,7 @@ import 'pantallas/desbloqueo.dart';
 import 'pantallas/editor.dart';
 import 'pantallas/inicio.dart';
 import 'pantallas/voz.dart';
+import 'servicios/actualizador.dart';
 import 'servicios/bloqueo.dart';
 import 'servicios/recordatorios.dart';
 import 'tema.dart';
@@ -19,13 +20,14 @@ import 'tema.dart';
 final ajustes = Ajustes();
 final almacen = Almacen();
 final bloqueo = Bloqueo();
+final actualizador = Actualizador();
 final navegador = GlobalKey<NavigatorState>();
 
 Future<void> main() async {
   runZonedGuarded(() async {
     WidgetsFlutterBinding.ensureInitialized();
     Errores.instalar();
-    await Future.wait([ajustes.cargar(), almacen.cargar(), bloqueo.cargar(), Recordatorios.iniciar()]);
+    await Future.wait([ajustes.cargar(), almacen.cargar(), bloqueo.cargar(), Recordatorios.iniciar(), actualizador.cargar()]);
     runApp(const SynapseApp());
   }, (error, stack) {
     // Los errores fuera de Flutter también se anotan.
@@ -50,6 +52,8 @@ class _SynapseAppState extends State<SynapseApp> {
     // Los espacios con candado se cierran al salir de la app.
     _ciclo = AppLifecycleListener(onHide: bloqueo.cerrarTodo);
     Recordatorios.alTocar = _abrirNota;
+    // Busca versiones nuevas una vez al día, sin bloquear la app.
+    Future.delayed(const Duration(seconds: 3), actualizador.revisarDiario);
     final inicial = Recordatorios.notaInicial;
     if (inicial != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _abrirNota(inicial));

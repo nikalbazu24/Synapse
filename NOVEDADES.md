@@ -7,6 +7,7 @@
 - **Sinapsis lee fechas:** si escribes "el jueves a las 10" o "mañana", te propone ese recordatorio.
 - **Espacios con candado:** se abren con tu **rostro**, tu **huella** o un **PIN**. Sus notas no aparecen en el inicio ni en la búsqueda hasta desbloquearlos, y se vuelven a cerrar al salir de la app.
 - **Seguridad en Personalizar:** crear o cambiar el PIN y activar rostro o huella.
+- **Actualizador:** Synapse revisa una vez al día si hay una versión nueva. Si la hay, aparece un aviso en el inicio con lo que trae y un botón para descargarla e instalarla sin salir de la app. También puedes buscar a mano en Personalizar › Actualizaciones.
 - La app ahora está completa en español, incluidos los calendarios y el reloj en formato de 24 horas.
 
 **Incluye también la parte 1:** formato de texto, casillas en cualquier nota, dictado, audio y dibujo.

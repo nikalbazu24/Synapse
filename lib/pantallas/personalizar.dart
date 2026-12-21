@@ -6,6 +6,7 @@ import '../main.dart';
 import '../modelos.dart';
 import '../tema.dart';
 import '../widgets/papel.dart';
+import 'actualizar.dart';
 import 'desbloqueo.dart';
 
 /// Personalizar: cada cambio se ve en la vista previa y en toda la app al instante.
@@ -272,6 +273,24 @@ class PantallaPersonalizar extends StatelessWidget {
                       'Si está segura del tema, guarda la nota en su espacio. Si no, te pregunta. Funciona sin internet.'),
                   value: ajustes.iaAutomatica,
                   onChanged: (v) => cambiar((a) => a.iaAutomatica = v),
+                ),
+              ),
+              etiqueta('Actualizaciones'),
+              Container(
+                decoration: BoxDecoration(
+                  color: t.superficie,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: t.borde),
+                ),
+                child: ListTile(
+                  leading: const Icon(Icons.system_update_rounded),
+                  title: Text('Synapse ${actualizador.versionActual}'),
+                  subtitle: const Text('Toca para buscar una versión nueva'),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () {
+                    actualizador.buscar();
+                    mostrarActualizacion(context);
+                  },
                 ),
               ),
             ],

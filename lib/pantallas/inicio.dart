@@ -8,6 +8,7 @@ import '../widgets/papel.dart';
 import '../widgets/pestanas.dart';
 import '../widgets/tarjeta_espacio.dart';
 import '../widgets/tarjeta_nota.dart';
+import 'actualizar.dart';
 import 'desbloqueo.dart';
 import 'editor.dart';
 import 'espacios.dart';
@@ -70,6 +71,7 @@ class _PantallaInicioState extends State<PantallaInicio> {
             ? Padding(padding: const EdgeInsets.only(right: _anchoPestanas), child: w)
             : w;
         final bloques = <Widget>[
+          const AvisoActualizacion(),
           Aparecer(orden: orden++, child: _encabezado(t)),
           if (ajustes.verCaptura) Aparecer(orden: orden++, child: _barraCaptura(t)),
           if (ajustes.verHoy) Aparecer(orden: orden++, child: junto(_hoy(t))),

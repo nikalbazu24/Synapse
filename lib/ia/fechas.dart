@@ -24,7 +24,8 @@ String _limpio(String s) => s
     .replaceAll('é', 'e')
     .replaceAll('í', 'i')
     .replaceAll('ó', 'o')
-    .replaceAll('ú', 'u');
+    .replaceAll('ú', 'u')
+    .replaceAll('ñ', 'n');
 
 FechaDetectada? detectarFecha(String texto, DateTime ahora) {
   final t = _limpio(texto);

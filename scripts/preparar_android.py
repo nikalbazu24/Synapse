@@ -56,6 +56,7 @@ for p in [
     "android.permission.SCHEDULE_EXACT_ALARM",
     "android.permission.VIBRATE",
     "android.permission.USE_BIOMETRIC",
+    "android.permission.REQUEST_INSTALL_PACKAGES",
 ]:
     linea = f'<uses-permission android:name="{p}"/>'
     if linea not in xml:
