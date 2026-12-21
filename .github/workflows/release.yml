@@ -43,7 +43,7 @@ jobs:
           python3 scripts/anotar_analisis.py analisis.txt
 
       - name: Pruebas (incluye la IA que ordena notas)
-        run: flutter test
+        run: flutter test -r github
 
       - name: Versión
         run: |
