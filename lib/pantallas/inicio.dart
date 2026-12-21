@@ -8,6 +8,7 @@ import '../widgets/papel.dart';
 import '../widgets/pestanas.dart';
 import '../widgets/tarjeta_espacio.dart';
 import '../widgets/tarjeta_nota.dart';
+import 'desbloqueo.dart';
 import 'editor.dart';
 import 'espacios.dart';
 import 'lista_notas.dart';
@@ -47,14 +48,18 @@ class _PantallaInicioState extends State<PantallaInicio> {
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => pantalla));
   }
 
-  void _abrirEspacio(Espacio e) => _ir(PantallaListaNotas.deEspacio(e));
+  Future<void> _abrirEspacio(Espacio e) async {
+    setState(() => _menuAbierto = false);
+    if (!await asegurarAcceso(context, e)) return;
+    if (mounted) _ir(PantallaListaNotas.deEspacio(e));
+  }
 
   void _nuevoEspacio() => mostrarNuevoEspacio(context);
 
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: Listenable.merge([almacen, ajustes]),
+      listenable: Listenable.merge([almacen, ajustes, bloqueo]),
       builder: (context, _) {
         final t = Tinta.de(context);
         final raices = almacen.raices;
@@ -317,7 +322,7 @@ class _PantallaInicioState extends State<PantallaInicio> {
   }
 
   Widget _recientes(Tinta t) {
-    final r = almacen.recientes.take(6).toList();
+    final r = almacen.recientes.where(notaVisible).take(6).toList();
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       _titulo(t, 'Recientes'),
       const SizedBox(height: 8),

@@ -6,6 +6,7 @@ import '../main.dart';
 import '../modelos.dart';
 import '../tema.dart';
 import '../widgets/papel.dart';
+import 'desbloqueo.dart';
 
 /// Personalizar: cada cambio se ve en la vista previa y en toda la app al instante.
 class PantallaPersonalizar extends StatelessWidget {
@@ -14,7 +15,7 @@ class PantallaPersonalizar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: ajustes,
+      listenable: Listenable.merge([ajustes, bloqueo]),
       builder: (context, _) {
         final t = Tinta.de(context);
         final acento = Theme.of(context).colorScheme.primary;
@@ -219,6 +220,42 @@ class PantallaPersonalizar extends StatelessWidget {
                     title: const Text('Pestañas laterales'),
                     value: ajustes.verPestanas,
                     onChanged: (v) => cambiar((a) => a.verPestanas = v),
+                  ),
+                ]),
+              ),
+              etiqueta('Seguridad'),
+              Container(
+                decoration: BoxDecoration(
+                  color: t.superficie,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: t.borde),
+                ),
+                child: Column(children: [
+                  ListTile(
+                    leading: const Icon(Icons.pin_outlined),
+                    title: Text(bloqueo.tienePin ? 'Cambiar PIN' : 'Crear PIN'),
+                    subtitle: const Text('Respaldo para los espacios con candado'),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () async {
+                      if (bloqueo.tienePin) {
+                        final ok = await Navigator.of(context).push<bool>(
+                            MaterialPageRoute(builder: (_) => const PantallaDesbloqueo()));
+                        if (ok != true || !context.mounted) return;
+                      }
+                      final listo = await configurarPin(context);
+                      if (listo && context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('PIN guardado')));
+                      }
+                    },
+                  ),
+                  SwitchListTile(
+                    secondary: Icon(bloqueo.hayRostro ? Icons.face_retouching_natural_outlined : Icons.fingerprint_rounded),
+                    title: const Text('Usar rostro o huella'),
+                    subtitle: Text(bloqueo.hayBiometria
+                        ? 'Disponible en este teléfono: ${[if (bloqueo.hayRostro) 'rostro', if (bloqueo.hayHuella) 'huella'].join(' y ')}'
+                        : 'Configura tu rostro o huella en los Ajustes de Android para usarlos aquí'),
+                    value: ajustes.usarBiometria && bloqueo.hayBiometria,
+                    onChanged: bloqueo.hayBiometria ? (v) => cambiar((a) => a.usarBiometria = v) : null,
                   ),
                 ]),
               ),

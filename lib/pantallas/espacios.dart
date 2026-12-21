@@ -7,6 +7,7 @@ import '../tema.dart';
 import '../widgets/aparecer.dart';
 import '../widgets/papel.dart';
 import '../widgets/tarjeta_espacio.dart';
+import 'desbloqueo.dart';
 import 'lista_notas.dart';
 import 'nuevo_espacio.dart';
 
@@ -37,6 +38,11 @@ class _PantallaEspaciosState extends State<PantallaEspacios> {
       ScaffoldMessenger.of(context)
           .showSnackBar(const SnackBar(content: Text('No se puede meter un espacio dentro de sí mismo')));
     }
+  }
+
+  Future<void> _abrir(Espacio e) async {
+    if (!await asegurarAcceso(context, e)) return;
+    if (mounted) Navigator.of(context).push(MaterialPageRoute(builder: (_) => PantallaListaNotas.deEspacio(e)));
   }
 
   void _subirBajar(Espacio e, int delta) {
@@ -128,8 +134,7 @@ class _PantallaEspaciosState extends State<PantallaEspacios> {
                 espacio: almacen.espacios[i],
                 ajustes: ajustes,
                 cantidad: almacen.notasDe(almacen.espacios[i].id).length,
-                onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => PantallaListaNotas.deEspacio(almacen.espacios[i]))),
+                onTap: () => _abrir(almacen.espacios[i]),
               ),
             ),
         ],
@@ -296,8 +301,7 @@ class _PantallaEspaciosState extends State<PantallaEspacios> {
         ),
         childWhenDragging: Opacity(opacity: 0.35, child: SizedBox(height: 52, child: contenido)),
         child: InkWell(
-          onTap: () => Navigator.of(context)
-              .push(MaterialPageRoute(builder: (_) => PantallaListaNotas.deEspacio(e))),
+          onTap: () => _abrir(e),
           child: AnimatedContainer(
             duration: Movimiento.corto,
             height: 52,

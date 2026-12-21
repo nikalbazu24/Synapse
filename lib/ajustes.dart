@@ -25,6 +25,9 @@ class Ajustes extends ChangeNotifier {
   /// La IA ordena las notas sola cuando está segura.
   bool iaAutomatica = true;
 
+  /// Desbloquear espacios con rostro o huella además del PIN.
+  bool usarBiometria = true;
+
   SharedPreferences? _p;
 
   double get radio => switch (forma) { 1 => 14.0, 2 => 4.0, _ => 22.0 };
@@ -43,6 +46,7 @@ class Ajustes extends ChangeNotifier {
     verColecciones = p.getBool('verColecciones') ?? true;
     verPestanas = p.getBool('verPestanas') ?? true;
     iaAutomatica = p.getBool('iaAutomatica') ?? true;
+    usarBiometria = p.getBool('usarBiometria') ?? true;
     notifyListeners();
   }
 
@@ -62,5 +66,6 @@ class Ajustes extends ChangeNotifier {
     p.setBool('verColecciones', verColecciones);
     p.setBool('verPestanas', verPestanas);
     p.setBool('iaAutomatica', iaAutomatica);
+    p.setBool('usarBiometria', usarBiometria);
   }
 }

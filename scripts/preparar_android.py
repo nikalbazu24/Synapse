@@ -46,3 +46,84 @@ for nombre in ["android/app/build.gradle.kts", "android/app/build.gradle"]:
     texto = re.sub(r"minSdkVersion\s+flutter\.minSdkVersion", "minSdkVersion 23", texto)
     g.write_text(texto, encoding="utf-8")
     print(nombre, "minSdk 23" if "23" in texto else "sin cambios")
+
+# ---------- Synapse 0.2: recordatorios y biometría ----------
+manifiesto = pathlib.Path("android/app/src/main/AndroidManifest.xml")
+xml = manifiesto.read_text(encoding="utf-8")
+for p in [
+    "android.permission.POST_NOTIFICATIONS",
+    "android.permission.RECEIVE_BOOT_COMPLETED",
+    "android.permission.SCHEDULE_EXACT_ALARM",
+    "android.permission.VIBRATE",
+    "android.permission.USE_BIOMETRIC",
+]:
+    linea = f'<uses-permission android:name="{p}"/>'
+    if linea not in xml:
+        xml = xml.replace("<application", f"{linea}\n    <application", 1)
+
+receptores = """
+        <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />
+        <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED"/>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+                <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+                <action android:name="com.htc.intent.action.QUICKBOOT_POWERON"/>
+            </intent-filter>
+        </receiver>
+"""
+if "ScheduledNotificationReceiver" not in xml:
+    xml = xml.replace("</application>", receptores + "    </application>", 1)
+manifiesto.write_text(xml, encoding="utf-8")
+
+# Gradle: desugaring (avisos programados) y AppCompat (ventana de biometría).
+for nombre in ["android/app/build.gradle.kts", "android/app/build.gradle"]:
+    g = pathlib.Path(nombre)
+    if not g.exists():
+        continue
+    texto = g.read_text(encoding="utf-8")
+    if "desugar_jdk_libs" not in texto:
+        if nombre.endswith(".kts"):
+            texto += """
+android {
+    compileOptions {
+        isCoreLibraryDesugaringEnabled = true
+    }
+}
+
+dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
+    implementation("androidx.appcompat:appcompat:1.7.0")
+}
+"""
+        else:
+            texto += """
+android {
+    compileOptions {
+        coreLibraryDesugaringEnabled true
+    }
+}
+
+dependencies {
+    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'
+    implementation 'androidx.appcompat:appcompat:1.7.0'
+}
+"""
+    g.write_text(texto, encoding="utf-8")
+    print(nombre, "con desugaring y AppCompat")
+
+# La biometría necesita FlutterFragmentActivity.
+for actividad in pathlib.Path("android/app/src/main").rglob("MainActivity.*"):
+    texto = actividad.read_text(encoding="utf-8")
+    texto = texto.replace("io.flutter.embedding.android.FlutterActivity", "io.flutter.embedding.android.FlutterFragmentActivity")
+    texto = re.sub(r"\bFlutterActivity\b", "FlutterFragmentActivity", texto)
+    actividad.write_text(texto, encoding="utf-8")
+    print(actividad, "→ FlutterFragmentActivity")
+
+# Temas AppCompat para que la ventana de biometría se vea bien.
+for estilos in pathlib.Path("android/app/src/main/res").rglob("styles.xml"):
+    texto = estilos.read_text(encoding="utf-8")
+    texto = texto.replace("@android:style/Theme.Light.NoTitleBar", "Theme.AppCompat.Light.NoActionBar")
+    texto = texto.replace("@android:style/Theme.Black.NoTitleBar", "Theme.AppCompat.NoActionBar")
+    estilos.write_text(texto, encoding="utf-8")
+    print(estilos, "con temas AppCompat")

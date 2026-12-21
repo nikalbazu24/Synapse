@@ -14,7 +14,9 @@ import '../widgets/aparecer.dart';
 import '../widgets/audio.dart';
 import '../widgets/papel.dart';
 import '../widgets/texto_formato.dart';
+import '../servicios/recordatorios.dart';
 import 'dibujo.dart';
+import 'recordatorio.dart';
 import 'sugerencia.dart';
 
 /// Editor de notas por bloques: texto con formato, casillas, audio y dibujo.
@@ -404,6 +406,30 @@ class _PantallaEditorState extends State<PantallaEditor> {
     await _voz.stop();
   }
 
+  Future<void> _recordatorio() async {
+    FocusScope.of(context).unfocus();
+    final r = await elegirRecordatorio(
+      context,
+      textoNota: '${_titulo.text}\n${_nota.cuerpo}\n${_nota.items.map((i) => i.texto).join('\n')}',
+      tituloNota: _nota.tituloVisible,
+      actual: _nota.recordatorio,
+      repetir: _nota.repetir,
+    );
+    if (r == null) return;
+    HapticFeedback.selectionClick();
+    setState(() {
+      _nota.recordatorio = r.fecha;
+      _nota.repetir = r.fecha == null ? 0 : r.repetir;
+    });
+    if (r.fecha != null) {
+      final ok = await Recordatorios.pedirPermiso();
+      if (!ok && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text('Sin permiso de notificaciones el aviso no se mostrará. Puedes darlo en Ajustes de Android.')));
+      }
+    }
+  }
+
   // ---------- Guardar y salir ----------
 
   void _limpiar() {
@@ -533,6 +559,14 @@ class _PantallaEditorState extends State<PantallaEditor> {
           ),
           actions: [
             IconButton(
+              tooltip: _nota.recordatorio == null ? 'Poner recordatorio' : 'Cambiar recordatorio',
+              onPressed: _recordatorio,
+              style: _nota.recordatorio == null
+                  ? null
+                  : IconButton.styleFrom(backgroundColor: t.barra, foregroundColor: t.textoBarra),
+              icon: Icon(_nota.recordatorio == null ? Icons.notifications_none_rounded : Icons.notifications_active_rounded),
+            ),
+            IconButton(
               tooltip: _nota.fijada ? 'Desfijar' : 'Fijar',
               icon: AnimatedSwitcher(
                 duration: Movimiento.corto,
@@ -581,6 +615,35 @@ class _PantallaEditorState extends State<PantallaEditor> {
                       hintStyle: letraTitulo(ajustes, size: 28, color: t.textoSuave.withValues(alpha: 0.5)),
                       border: InputBorder.none,
                     ),
+                  ),
+                  AnimatedSize(
+                    duration: Movimiento.medio,
+                    curve: Movimiento.curva,
+                    alignment: Alignment.topLeft,
+                    child: _nota.recordatorio == null
+                        ? const SizedBox(width: double.infinity)
+                        : Padding(
+                            padding: const EdgeInsets.only(bottom: 8),
+                            child: Align(
+                              alignment: Alignment.centerLeft,
+                              child: InputChip(
+                                avatar: Icon(Icons.alarm_rounded, size: 16, color: t.textoBarra),
+                                label: Text(
+                                  describirFecha(_nota.recordatorio!) +
+                                      (_nota.repetir == 0 ? '' : ' · ${nombresRepetir[_nota.repetir].toLowerCase()}'),
+                                ),
+                                labelStyle: TextStyle(color: t.textoBarra, fontSize: 13),
+                                backgroundColor: t.barra,
+                                side: BorderSide.none,
+                                deleteIconColor: t.textoBarra,
+                                onPressed: _recordatorio,
+                                onDeleted: () => setState(() {
+                                  _nota.recordatorio = null;
+                                  _nota.repetir = 0;
+                                }),
+                              ),
+                            ),
+                          ),
                   ),
                   _ChipSinapsis(sugerencia: _sugerencia, yaEnEspacio: _nota.espacioId != null, onUsar: _usarSugerencia),
                   if (_nota.tipo == TipoNota.voz)

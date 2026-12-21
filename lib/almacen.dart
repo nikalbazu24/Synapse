@@ -6,6 +6,7 @@ import 'package:path_provider/path_provider.dart';
 
 import 'ia/clasificador.dart';
 import 'modelos.dart';
+import 'servicios/recordatorios.dart';
 
 /// Guarda notas y espacios en el teléfono. Sin nube.
 ///
@@ -106,6 +107,13 @@ class Almacen extends ChangeNotifier {
     return a.path;
   }
 
+  Nota? nota(String id) {
+    for (final n in notas) {
+      if (n.id == id) return n;
+    }
+    return null;
+  }
+
   Espacio? espacio(String? id) {
     if (id == null) return null;
     for (final e in espacios) {
@@ -176,10 +184,12 @@ class Almacen extends ChangeNotifier {
     notifyListeners();
     guardar();
     _escribirMarkdown(n);
+    Recordatorios.programar(n, espacio: espacio(n.espacioId)?.nombre);
   }
 
   void borrarNota(Nota n) {
     notas.removeWhere((x) => x.id == n.id);
+    Recordatorios.cancelar(n);
     notifyListeners();
     guardar();
     final d = _dir;

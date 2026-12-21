@@ -6,6 +6,7 @@ import '../tema.dart';
 import '../widgets/aparecer.dart';
 import '../widgets/papel.dart';
 import '../widgets/tarjeta_nota.dart';
+import 'desbloqueo.dart';
 import 'editor.dart';
 import 'nuevo_espacio.dart';
 
@@ -51,7 +52,7 @@ class PantallaListaNotas extends StatelessWidget {
       listenable: Listenable.merge([almacen, ajustes]),
       builder: (context, _) {
         final t = Tinta.de(context);
-        final notas = almacen.recientes.where(filtro).toList()
+        final notas = almacen.recientes.where((n) => filtro(n) && (espacio != null || notaVisible(n))).toList()
           ..sort((a, b) => (b.fijada ? 1 : 0).compareTo(a.fijada ? 1 : 0));
         final e = espacio;
         final pal = paletaDe(e);
@@ -111,8 +112,12 @@ class PantallaListaNotas extends StatelessWidget {
                         label: Text('${h.nombre} · ${almacen.notasDe(h.id).length}'),
                         backgroundColor: t.superficie,
                         side: BorderSide(color: t.borde),
-                        onPressed: () => Navigator.of(context)
-                            .push(MaterialPageRoute(builder: (_) => PantallaListaNotas.deEspacio(h))),
+                        onPressed: () async {
+                          if (!await asegurarAcceso(context, h)) return;
+                          if (context.mounted) {
+                            Navigator.of(context).push(MaterialPageRoute(builder: (_) => PantallaListaNotas.deEspacio(h)));
+                          }
+                        },
                       ),
                   ]),
                   const SizedBox(height: 16),
@@ -153,7 +158,7 @@ class _PantallaBuscarState extends State<PantallaBuscar> {
   @override
   Widget build(BuildContext context) {
     final t = Tinta.de(context);
-    final r = almacen.buscar(_q);
+    final r = almacen.buscar(_q).where(notaVisible).toList();
     return Scaffold(
       appBar: AppBar(
         backgroundColor: t.fondo,

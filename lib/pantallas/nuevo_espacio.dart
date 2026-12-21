@@ -5,6 +5,7 @@ import '../main.dart';
 import '../modelos.dart';
 import '../tema.dart';
 import '../widgets/papel.dart';
+import 'desbloqueo.dart';
 
 /// Crear o editar un espacio. La cubierta de arriba muestra en vivo cómo queda.
 Future<void> mostrarNuevoEspacio(BuildContext context, {Espacio? editar}) {
@@ -275,10 +276,18 @@ class _HojaEspacioState extends State<_HojaEspacio> {
           const SizedBox(height: 8),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            title: const Text('Bloquear con PIN o huella'),
-            subtitle: const Text('Llega en una próxima versión; queda marcado desde ya.'),
+            title: const Text('Bloquear con rostro, huella o PIN'),
+            subtitle: Text(bloqueo.tienePin
+                ? 'Se pedirá al abrir el espacio. Sus notas no aparecen en el inicio ni en la búsqueda hasta desbloquearlo.'
+                : 'Primero crearás un PIN de respaldo.'),
             value: _pin,
-            onChanged: (v) => setState(() => _pin = v),
+            onChanged: (v) async {
+              if (v && !bloqueo.tienePin) {
+                final ok = await configurarPin(context);
+                if (!ok) return;
+              }
+              setState(() => _pin = v);
+            },
           ),
           const SizedBox(height: 12),
           SizedBox(
