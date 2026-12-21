@@ -35,3 +35,14 @@ if "android.speech.RecognitionService" not in xml:
 
 manifiesto.write_text(xml, encoding="utf-8")
 print(xml)
+
+# Versión mínima de Android: 6.0 (API 23), la que piden el grabador de audio y la biometría.
+for nombre in ["android/app/build.gradle.kts", "android/app/build.gradle"]:
+    g = pathlib.Path(nombre)
+    if not g.exists():
+        continue
+    texto = g.read_text(encoding="utf-8")
+    texto = re.sub(r"minSdk\s*=\s*flutter\.minSdkVersion", "minSdk = 23", texto)
+    texto = re.sub(r"minSdkVersion\s+flutter\.minSdkVersion", "minSdkVersion 23", texto)
+    g.write_text(texto, encoding="utf-8")
+    print(nombre, "minSdk 23" if "23" in texto else "sin cambios")

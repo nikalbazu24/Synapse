@@ -1,7 +1,7 @@
 name: synapse
 description: Synapse, tu cuaderno de notas a tu manera.
 publish_to: 'none'
-version: 0.1.0+1
+version: 0.2.0+1
 
 environment:
   sdk: '>=3.4.0 <4.0.0'
@@ -16,6 +16,8 @@ dependencies:
   speech_to_text: ^7.0.0
   quick_actions: ^1.0.7
   url_launcher: ^6.3.0
+  record: ^6.0.0
+  audioplayers: ^6.1.0
 
 dev_dependencies:
   flutter_test:

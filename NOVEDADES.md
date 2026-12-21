@@ -1,19 +1,13 @@
-## Synapse 0.1
+## Synapse 0.2 · parte 1: el editor nuevo
 
-**En esta versión:** el saludo y la barra de captura ocupan todo el ancho. Las pestañas laterales vienen activadas y se pueden ocultar en Personalizar › Qué aparece en tu inicio › Pestañas laterales.
+**Para instalar:** descarga el `.apk` de abajo en tu teléfono Android y ábrelo. Se instala encima de la versión anterior y tus notas se mantienen.
 
-### Primera versión
+**Qué hay de nuevo**
+- **Formato dentro de la nota:** botón **Aa** con negrita, cursiva, subrayado, títulos, resaltador y viñetas. Las marcas quedan tenues a la vista, así el texto se puede llevar a cualquier app como Markdown.
+- **Casillas en cualquier nota:** mezcla texto y checklist en la misma nota.
+- **Dictar aquí:** el micrófono de la barra escribe lo que dices donde está el cursor.
+- **Grabar audio:** guarda la grabación dentro de la nota y vuelve a escucharla cuando quieras.
+- **Dibujo a mano:** lienzo con colores, grosor, borrador, deshacer y rehacer.
+- Las notas de la versión 0.1 se convierten solas al formato nuevo.
 
-**Para instalar:** descarga el archivo `.apk` de abajo en tu teléfono Android y ábrelo. Si Android lo pide, permite instalar apps de esta fuente.
-
-**Qué trae**
-- Inicio personal con pestañas de cuaderno, espacios con cubiertas y colecciones que se arman solas.
-- Notas de texto, listas con casillas y notas dictadas por voz (transcripción en vivo).
-- **Sinapsis**, la IA de la app: lee cada nota, te dice mientras escribes de qué parece tratar y, al salir, la guarda en su espacio. Si no encuentra uno, te pregunta si quieres crear un espacio con ese tema. Funciona sin internet.
-- Espacios dentro de espacios: mantén presionado y arrastra para ordenarlos.
-- Personalizar: color de acento, papel (puntos, líneas, cuadros o liso), forma de las esquinas, letra de los títulos, modo oscuro y qué aparece en tu inicio.
-- Animaciones y transiciones suaves en toda la app.
-- Accesos directos al mantener presionado el ícono: nota de texto, nota de voz y lista rápida.
-- Si algo falla, la app te ofrece enviar el reporte con un toque.
-
-**Todavía no** (próximas versiones): widget de pantalla de inicio, dibujo a mano, bloqueo con PIN, sincronización.
+**Próximas partes de la 0.2:** recordatorios con hora, bloqueo con rostro, huella o PIN, y widgets.

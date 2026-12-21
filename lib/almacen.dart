@@ -75,6 +75,16 @@ class Almacen extends ChangeNotifier {
         fijada: true,
         items: [ItemLista(texto: 'Pan', hecho: true), ItemLista(texto: 'Leche'), ItemLista(texto: 'Fruta')],
       ),
+      Nota(
+        id: _nuevoId(),
+        tipo: TipoNota.texto,
+        titulo: 'Formato y bloques',
+        espacioId: 'apps',
+        bloques: [
+          Bloque.texto('# Así se ve el formato\nPuedes usar **negrita**, _cursiva_, ++subrayado++ y ==resaltador==.\n- Las viñetas empiezan con un guion'),
+          Bloque.casillas([ItemLista(texto: 'Probar el dictado dentro de la nota'), ItemLista(texto: 'Agregar un dibujo')]),
+        ],
+      ),
     ]);
   }
 
@@ -83,6 +93,18 @@ class Almacen extends ChangeNotifier {
       '${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}${(_contador++).toRadixString(36)}';
 
   String nuevoId() => _nuevoId();
+
+  /// Carpeta donde se guardan los audios de las notas.
+  Future<String> carpetaAudio() async {
+    var d = _dir;
+    if (d == null) {
+      final base = await getApplicationDocumentsDirectory();
+      d = Directory('${base.path}/synapse');
+    }
+    final a = Directory('${d.path}/audio');
+    if (!await a.exists()) await a.create(recursive: true);
+    return a.path;
+  }
 
   Espacio? espacio(String? id) {
     if (id == null) return null;

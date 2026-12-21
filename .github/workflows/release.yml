@@ -45,16 +45,19 @@ jobs:
       - name: Pruebas (incluye la IA que ordena notas)
         run: flutter test
 
+      - name: Versión
+        run: echo "VER=$(grep '^version:' pubspec.yaml | sed -E 's/version: ([0-9]+\.[0-9]+).*/\1/').${{ github.run_number }}" >> $GITHUB_ENV
+
       - name: Compilar APK
-        run: flutter build apk --release --build-name=0.1.${{ github.run_number }} --build-number=${{ github.run_number }}
+        run: flutter build apk --release --build-name=$VER --build-number=${{ github.run_number }}
 
       - name: Nombrar el APK
-        run: cp build/app/outputs/flutter-apk/app-release.apk Synapse-v0.1.${{ github.run_number }}.apk
+        run: cp build/app/outputs/flutter-apk/app-release.apk Synapse-v$VER.apk
 
       - name: Publicar en Releases
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v0.1.${{ github.run_number }}
-          name: Synapse v0.1.${{ github.run_number }}
+          tag_name: v${{ env.VER }}
+          name: Synapse v${{ env.VER }}
           body_path: NOVEDADES.md
-          files: Synapse-v0.1.${{ github.run_number }}.apk
+          files: Synapse-v${{ env.VER }}.apk
