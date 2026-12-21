@@ -12,3 +12,7 @@ web/
 *.iml
 .idea/
 pubspec.lock
+firma/
+*.p12
+*.jks
+*.keystore

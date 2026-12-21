@@ -1,4 +1,8 @@
-## Synapse 0.2 · Recordatorios
+## Synapse 0.2 · Recordatorios + actualizaciones arregladas
+
+**Importante, solo esta vez:** las versiones anteriores se firmaban con una llave distinta en cada compilación, por eso Android decía "No se instaló la app" al actualizar. Desde esta versión la llave es siempre la misma.
+Para pasar a esta versión: **desinstala Synapse y luego instala este APK**. Desinstalar borra las notas de prueba que tengas. Desde aquí, las próximas versiones se instalan encima, sin perder nada, desde Personalizar › Actualizaciones.
+
 
 Se instala desde la app (Personalizar › Actualizaciones) o descargando el `.apk` de abajo.
 

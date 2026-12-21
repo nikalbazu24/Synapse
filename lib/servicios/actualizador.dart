@@ -111,6 +111,9 @@ class Actualizador extends ChangeNotifier {
       final r = await OpenFilex.open(archivo.path, type: 'application/vnd.android.package-archive');
       if (r.type != ResultType.done) {
         error = 'Android no abrió el instalador (${r.message}). Puedes descargarlo desde la página.';
+      } else {
+        error = 'Si Android dice "No se instaló la app", desinstala Synapse una vez e instala la nueva. '
+            'Pasa solo al venir de una versión anterior a la 0.2.14.';
       }
     } catch (e) {
       error = 'No se pudo descargar: $e';

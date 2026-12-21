@@ -153,3 +153,67 @@ if "android:showWhenLocked" not in xml:
     xml = xml.replace('android:name=".MainActivity"', 'android:name=".MainActivity"\n            android:showWhenLocked="true"\n            android:turnScreenOn="true"', 1)
     manifiesto.write_text(xml, encoding="utf-8")
     print("MainActivity sobre la pantalla bloqueada")
+
+# Firma fija: así cada versión nueva se puede instalar encima de la anterior.
+# La llave NO está en el repositorio: GitHub la entrega desde sus "secrets"
+# (SYNAPSE_FIRMA en base64 y SYNAPSE_FIRMA_CLAVE). Sin ellos se firma con una
+# llave temporal y las actualizaciones no se pueden instalar encima.
+import base64
+import os
+
+firma = os.environ.get("SYNAPSE_FIRMA", "").strip()
+clave = os.environ.get("SYNAPSE_FIRMA_CLAVE", "").strip()
+if firma and clave:
+    destino = pathlib.Path("android/app/synapse.p12")
+    destino.write_bytes(base64.b64decode(firma))
+    for nombre in ["android/app/build.gradle.kts", "android/app/build.gradle"]:
+        g = pathlib.Path(nombre)
+        if not g.exists():
+            continue
+        texto = g.read_text(encoding="utf-8")
+        if "synapse.p12" in texto:
+            continue
+        if nombre.endswith(".kts"):
+            texto += """
+android {
+    signingConfigs {
+        create("synapse") {
+            storeFile = file("synapse.p12")
+            storePassword = System.getenv("SYNAPSE_FIRMA_CLAVE")
+            keyAlias = "synapse"
+            keyPassword = System.getenv("SYNAPSE_FIRMA_CLAVE")
+            storeType = "pkcs12"
+        }
+    }
+    buildTypes {
+        getByName("release") {
+            signingConfig = signingConfigs.getByName("synapse")
+        }
+    }
+}
+"""
+        else:
+            texto += """
+android {
+    signingConfigs {
+        synapse {
+            storeFile file("synapse.p12")
+            storePassword System.getenv("SYNAPSE_FIRMA_CLAVE")
+            keyAlias "synapse"
+            keyPassword System.getenv("SYNAPSE_FIRMA_CLAVE")
+            storeType "pkcs12"
+        }
+    }
+    buildTypes {
+        release {
+            signingConfig signingConfigs.synapse
+        }
+    }
+}
+"""
+        g.write_text(texto, encoding="utf-8")
+        print(nombre, "firmado con la llave fija de Synapse")
+else:
+    # Sin llave fija no se publica: una versión con llave distinta no se puede instalar encima.
+    print("::error::Faltan los secrets SYNAPSE_FIRMA y SYNAPSE_FIRMA_CLAVE en GitHub (Settings › Secrets and variables › Actions).")
+    raise SystemExit(1)

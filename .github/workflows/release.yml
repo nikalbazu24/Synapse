@@ -27,7 +27,10 @@ jobs:
       - name: Generar la parte Android del proyecto
         run: flutter create --platforms=android --org cl.nikalbazu --project-name synapse .
 
-      - name: Ajustar permisos y nombre
+      - name: Ajustar permisos, nombre y firma
+        env:
+          SYNAPSE_FIRMA: ${{ secrets.SYNAPSE_FIRMA }}
+          SYNAPSE_FIRMA_CLAVE: ${{ secrets.SYNAPSE_FIRMA_CLAVE }}
         run: python3 scripts/preparar_android.py
 
       - name: Dependencias
@@ -50,6 +53,8 @@ jobs:
           echo "VER=$(grep '^version:' pubspec.yaml | sed -E 's/version: ([0-9]+\.[0-9]+).*/\1/').${{ github.run_number }}" >> $GITHUB_ENV
 
       - name: Compilar APK
+        env:
+          SYNAPSE_FIRMA_CLAVE: ${{ secrets.SYNAPSE_FIRMA_CLAVE }}
         run: bash scripts/compilar.sh "$VER" "${{ github.run_number }}"
 
       - name: Nombrar el APK
