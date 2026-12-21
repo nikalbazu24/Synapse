@@ -1,16 +1,15 @@
-## Synapse 0.2 · parte 2: recordatorios y candados
+## Synapse 0.2 · Recordatorios
 
-**Para instalar:** descarga el `.apk` de abajo y ábrelo en tu teléfono. Se instala encima y tus notas se mantienen.
+Se instala desde la app (Personalizar › Actualizaciones) o descargando el `.apk` de abajo.
 
 **Qué hay de nuevo**
-- **Recordatorios con hora:** campana en el editor con opciones rápidas (en 1 hora, esta tarde, mañana temprano o la fecha que elijas) y repetición (cada día, días hábiles o cada semana). El aviso llega aunque la app esté cerrada y al tocarlo abre la nota.
-- **Sinapsis lee fechas:** si escribes "el jueves a las 10" o "mañana", te propone ese recordatorio.
-- **Foto que Sinapsis lee:** toma una foto de una citación, un horario o una pizarra. Sinapsis lee el texto en el teléfono (sin internet), arma la nota con título y contenido, y si encuentra una fecha u hora ("24 de diciembre, 10:30", "05/01", "el jueves a las 9") pone el recordatorio solo. Está en la barra de captura, en el botón + y dentro del editor.
-- **Espacios con candado:** se abren con tu **rostro**, tu **huella** o un **PIN**. Sus notas no aparecen en el inicio ni en la búsqueda hasta desbloquearlos, y se vuelven a cerrar al salir de la app.
-- **Seguridad en Personalizar:** crear o cambiar el PIN y activar rostro o huella.
-- **Actualizador:** Synapse revisa una vez al día si hay una versión nueva. Si la hay, aparece un aviso en el inicio con lo que trae y un botón para descargarla e instalarla sin salir de la app. También puedes buscar a mano en Personalizar › Actualizaciones.
-- La app ahora está completa en español, incluidos los calendarios y el reloj en formato de 24 horas.
-
-**Incluye también la parte 1:** formato de texto, casillas en cualquier nota, dictado, audio y dibujo.
-
-**Siguiente:** widgets de pantalla de inicio.
+- **Sección Recordatorios** (campana en la barra de abajo): ordenados en Atrasados, Hoy, Mañana y Próximos, o agrupados por espacio. Se filtran por espacio, se marcan como hechos con un toque y se quitan deslizando hacia la izquierda.
+- **Barra "Recuérdame…":** escribe "recuérdame pagar la luz mañana a las 9" y Sinapsis entiende qué, cuándo y en qué espacio va.
+- **Tres tipos de aviso:**
+  - **Notificación:** aviso normal.
+  - **Alerta:** con sonido y vibración fuertes.
+  - **Alarma:** suena como despertador hasta apagarla, también con el teléfono bloqueado, con pantalla de Posponer y Apagar.
+- Los avisos traen los botones **Posponer 10 min** y **Hecho**.
+- **Detección en notas rápidas:** si escribes una nota como "tengo que llamar al apoderado el jueves a las 10", Sinapsis la convierte sola en recordatorio al guardarla. Las palabras "alarma" o "despiértame" la vuelven alarma; "urgente" o "importante", alerta.
+- **Recordatorios dentro de cada espacio:** al abrir un espacio, sus recordatorios aparecen arriba en su propio apartado.
+- Acceso directo nuevo: **Recordatorio** al mantener presionado el ícono.

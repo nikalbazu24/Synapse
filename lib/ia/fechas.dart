@@ -93,7 +93,8 @@ FechaDetectada? detectarFecha(String texto, DateTime ahora) {
     minuto = int.parse(conPuntos.group(2)!);
   }
   if (hora != null && hora < 12 && RegExp(r'\bde la (tarde|noche)\b').hasMatch(t)) hora += 12;
-  if (hora != null && hora < 8 && aLas != null && !RegExp(r'\bde la manana\b').hasMatch(t) && hora != 0) {
+  if (hora != null && hora >= 1 && hora <= 5 && aLas != null &&
+      !RegExp(r'\b(de la manana|de la madrugada|alarma|despiertame|despertar)\b').hasMatch(t)) {
     // "a las 3" casi siempre es de la tarde.
     hora += 12;
   }
@@ -112,4 +113,66 @@ FechaDetectada? detectarFecha(String texto, DateTime ahora) {
   final f = DateTime(dia.year, dia.month, dia.day, (hora ?? 8).clamp(0, 23).toInt(), hora == null ? 30 : minuto);
   if (!f.isAfter(ahora)) return null;
   return FechaDetectada(f, frase!);
+}
+
+/// Lo que Sinapsis entiende de una nota rápida que parece recordatorio.
+class RecordatorioDetectado {
+  const RecordatorioDetectado({required this.fecha, required this.titulo, required this.aviso, required this.esIntencion});
+
+  /// Fecha y hora, si la escribió.
+  final FechaDetectada? fecha;
+
+  /// El texto sin "recuérdame" ni la fecha: "Pagar la luz".
+  final String titulo;
+
+  /// 0 notificación, 1 alerta, 2 alarma.
+  final int aviso;
+
+  /// La persona pidió que se lo recuerden ("recuérdame", "tengo que", "cita"...).
+  final bool esIntencion;
+
+  /// Es un recordatorio si pidió recordar algo o si nombra una cita con fecha.
+  bool get esRecordatorio => esIntencion && (fecha != null || aviso == 2);
+}
+
+final _intencion = RegExp(
+  r'\b(recuerdame|recordarme|recordar|no olvidar|no olvides|que no se me olvide|acuerdate|acordarme|avisame|alarma|despiertame|tengo que|hay que|debo|cita|citacion|reunion|control|entrevista|pagar|llamar|tomar remedio|vence)\b',
+);
+
+RecordatorioDetectado detectarRecordatorio(String texto, DateTime ahora) {
+  final t = _limpio(texto);
+  final aviso = RegExp(r'\b(alarma|despiertame|despertarme|despertar)\b').hasMatch(t)
+      ? 2
+      : RegExp(r'\b(urgente|importante|alerta|sin falta)\b').hasMatch(t)
+          ? 1
+          : 0;
+  final fecha = detectarFecha(texto, ahora);
+
+  // Título: se quitan las palabras de pedido y las de fecha y hora.
+  var titulo = texto.trim();
+  final quitar = [
+    RegExp(r'^(por favor\s+)?(recu[ée]rdame|recordarme|recordar|av[ií]same|acu[ée]rdate( de)?|no olvidar|no olvides|que no se me olvide|pon(me)? una alarma( para)?|alarma( para)?|despi[ée]rtame)\s*(que |de |a |para )?',
+        caseSensitive: false),
+    RegExp(r'\b(pasado )?mañana\b(?! (?:temprano|en la))', caseSensitive: false),
+    RegExp(r'\b(hoy|esta tarde|esta noche)\b', caseSensitive: false),
+    RegExp(r'\b(el |este |pr[óo]ximo )?(lunes|martes|mi[ée]rcoles|jueves|viernes|s[áa]bado|domingo)\b', caseSensitive: false),
+    RegExp(r'\b(el )?\d{1,2} de (enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre)( (de|del) \d{4})?', caseSensitive: false),
+    RegExp(r'\b(el )?\d{1,2}[/-]\d{1,2}([/-]\d{2,4})?\b', caseSensitive: false),
+    RegExp(r'\b(a las?|a eso de las?) \d{1,2}([:.]\d{2})?( hrs?\.?| horas)?( de la (mañana|tarde|noche))?', caseSensitive: false),
+    RegExp(r'\b\d{1,2}[:.]\d{2}( hrs?\.?| horas)?', caseSensitive: false),
+    RegExp(r'\b(urgente|importante|sin falta)\b', caseSensitive: false),
+  ];
+  for (final r in quitar) {
+    titulo = titulo.replaceAll(r, ' ');
+  }
+  titulo = titulo.replaceAll(RegExp(r'\s+'), ' ').replaceAll(RegExp(r'^[\s,.;:-]+|[\s,.;:-]+$'), '').trim();
+  if (titulo.isEmpty) titulo = texto.trim();
+  if (titulo.isNotEmpty) titulo = titulo[0].toUpperCase() + titulo.substring(1);
+
+  return RecordatorioDetectado(
+    fecha: fecha,
+    titulo: titulo,
+    aviso: aviso,
+    esIntencion: _intencion.hasMatch(t),
+  );
 }

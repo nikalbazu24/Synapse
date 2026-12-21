@@ -57,6 +57,9 @@ for p in [
     "android.permission.VIBRATE",
     "android.permission.USE_BIOMETRIC",
     "android.permission.REQUEST_INSTALL_PACKAGES",
+    "android.permission.USE_EXACT_ALARM",
+    "android.permission.USE_FULL_SCREEN_INTENT",
+    "android.permission.WAKE_LOCK",
 ]:
     linea = f'<uses-permission android:name="{p}"/>'
     if linea not in xml:
@@ -143,3 +146,10 @@ actual = reglas.read_text(encoding="utf-8") if reglas.exists() else ""
 if "mlkit" not in actual:
     reglas.write_text(actual + extra, encoding="utf-8")
     print("proguard-rules.pro listo")
+
+# Alarmas: la app puede mostrarse sobre la pantalla bloqueada y encenderla.
+xml = manifiesto.read_text(encoding="utf-8")
+if "android:showWhenLocked" not in xml:
+    xml = xml.replace('android:name=".MainActivity"', 'android:name=".MainActivity"\n            android:showWhenLocked="true"\n            android:turnScreenOn="true"', 1)
+    manifiesto.write_text(xml, encoding="utf-8")
+    print("MainActivity sobre la pantalla bloqueada")

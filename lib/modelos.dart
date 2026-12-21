@@ -121,6 +121,8 @@ class Nota {
     this.fijada = false,
     this.recordatorio,
     this.repetir = 0,
+    this.aviso = 0,
+    this.hecho = false,
     DateTime? creada,
     DateTime? editada,
   })  : etiquetas = etiquetas ?? [],
@@ -145,6 +147,12 @@ class Nota {
 
   /// 0 una vez, 1 cada día, 2 días hábiles, 3 cada semana.
   int repetir;
+
+  /// Tipo de aviso: 0 notificación, 1 alerta, 2 alarma.
+  int aviso;
+
+  /// El recordatorio ya se cumplió.
+  bool hecho;
   DateTime creada;
   DateTime editada;
 
@@ -199,6 +207,8 @@ class Nota {
         'fijada': fijada,
         if (recordatorio != null) 'recordatorio': recordatorio!.toIso8601String(),
         if (repetir != 0) 'repetir': repetir,
+        if (aviso != 0) 'aviso': aviso,
+        if (hecho) 'hecho': true,
         'creada': creada.toIso8601String(),
         'editada': editada.toIso8601String(),
       };
@@ -220,6 +230,8 @@ class Nota {
       fijada: j['fijada'] as bool? ?? false,
       recordatorio: DateTime.tryParse(j['recordatorio'] as String? ?? ''),
       repetir: j['repetir'] as int? ?? 0,
+      aviso: j['aviso'] as int? ?? 0,
+      hecho: j['hecho'] as bool? ?? false,
       creada: DateTime.tryParse(j['creada'] as String? ?? ''),
       editada: DateTime.tryParse(j['editada'] as String? ?? ''),
     );

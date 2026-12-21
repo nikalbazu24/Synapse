@@ -44,4 +44,30 @@ void main() {
     final f = detectarFecha('Control médico 05/01 a las 9', ahora)!;
     expect(f.fecha, DateTime(2027, 1, 5, 9, 0));
   });
+
+  test('nota rápida que es recordatorio', () {
+    final r = detectarRecordatorio('Recuérdame pagar la luz mañana a las 9', ahora);
+    expect(r.esRecordatorio, isTrue);
+    expect(r.titulo, 'Pagar la luz');
+    expect(r.fecha!.fecha, DateTime(2027 - 1, 12, 21, 9, 0));
+    expect(r.aviso, 0);
+  });
+
+  test('alarma para despertar', () {
+    final r = detectarRecordatorio('Alarma mañana a las 6:45 para ir al colegio', ahora);
+    expect(r.aviso, 2);
+    expect(r.esRecordatorio, isTrue);
+    expect(r.fecha!.fecha, DateTime(2026, 12, 21, 6, 45));
+  });
+
+  test('una idea sin fecha no es recordatorio', () {
+    final r = detectarRecordatorio('Ideas para el taller de emociones', ahora);
+    expect(r.esRecordatorio, isFalse);
+  });
+
+  test('cita importante es alerta', () {
+    final r = detectarRecordatorio('Cita importante con el apoderado el jueves a las 10', ahora);
+    expect(r.aviso, 1);
+    expect(r.esRecordatorio, isTrue);
+  });
 }

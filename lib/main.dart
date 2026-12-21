@@ -8,9 +8,11 @@ import 'ajustes.dart';
 import 'almacen.dart';
 import 'errores.dart';
 import 'modelos.dart';
+import 'pantallas/alarma.dart';
 import 'pantallas/desbloqueo.dart';
 import 'pantallas/editor.dart';
 import 'pantallas/foto.dart';
+import 'pantallas/recordatorios.dart';
 import 'pantallas/inicio.dart';
 import 'pantallas/voz.dart';
 import 'servicios/actualizador.dart';
@@ -57,7 +59,7 @@ class _SynapseAppState extends State<SynapseApp> {
     Future.delayed(const Duration(seconds: 3), actualizador.revisarDiario);
     final inicial = Recordatorios.notaInicial;
     if (inicial != null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _abrirNota(inicial));
+      WidgetsBinding.instance.addPostFrameCallback((_) => _abrirNota(inicial, AccionAviso.abrir));
     }
   }
 
@@ -67,13 +69,32 @@ class _SynapseAppState extends State<SynapseApp> {
     super.dispose();
   }
 
-  /// Abre la nota de un recordatorio, pidiendo desbloqueo si hace falta.
-  Future<void> _abrirNota(String id) async {
-    final ctx = navegador.currentContext;
+  /// Responde a un aviso: abrir la nota (o la alarma que suena), posponer o marcar hecho.
+  Future<void> _abrirNota(String id, AccionAviso accion) async {
     final n = almacen.nota(id);
-    if (ctx == null || n == null) return;
-    if (!await asegurarAcceso(ctx, almacen.espacio(n.espacioId))) return;
-    navegador.currentState?.push(MaterialPageRoute(builder: (_) => PantallaEditor(nota: n)));
+    if (n == null) return;
+    final mensajero = navegador.currentContext == null ? null : ScaffoldMessenger.maybeOf(navegador.currentContext!);
+    switch (accion) {
+      case AccionAviso.posponer:
+        await posponerAviso(n);
+        mensajero?.showSnackBar(const SnackBar(content: Text('Te aviso de nuevo en 10 minutos')));
+        return;
+      case AccionAviso.hecho:
+        await apagarAviso(n);
+        mensajero?.showSnackBar(SnackBar(content: Text('${n.tituloVisible}: hecho')));
+        return;
+      case AccionAviso.abrir:
+        final f = n.recordatorio;
+        final sonando = n.aviso == 2 && f != null && DateTime.now().difference(f).inMinutes.abs() < 60;
+        if (sonando) {
+          navegador.currentState?.push(MaterialPageRoute(builder: (_) => PantallaAlarma(nota: n)));
+          return;
+        }
+        final ctx = navegador.currentContext;
+        if (ctx == null) return;
+        if (!await asegurarAcceso(ctx, almacen.espacio(n.espacioId))) return;
+        navegador.currentState?.push(MaterialPageRoute(builder: (_) => PantallaEditor(nota: n)));
+    }
   }
 
   /// Accesos al mantener presionado el ícono de la app.
@@ -86,6 +107,8 @@ class _SynapseAppState extends State<SynapseApp> {
         switch (tipo) {
           case 'voz':
             nav.push(MaterialPageRoute(builder: (_) => const PantallaVoz()));
+          case 'recordatorio':
+            nav.push(MaterialPageRoute(builder: (_) => const PantallaRecordatorios()));
           case 'foto':
             nav.push(MaterialPageRoute(builder: (_) => const PantallaFoto()));
           case 'lista':
@@ -95,9 +118,9 @@ class _SynapseAppState extends State<SynapseApp> {
         }
       });
       qa.setShortcutItems(const [
+        ShortcutItem(type: 'recordatorio', localizedTitle: 'Recordatorio'),
         ShortcutItem(type: 'texto', localizedTitle: 'Nota de texto'),
         ShortcutItem(type: 'voz', localizedTitle: 'Nota de voz'),
-        ShortcutItem(type: 'lista', localizedTitle: 'Lista rápida'),
         ShortcutItem(type: 'foto', localizedTitle: 'Foto: Sinapsis la lee'),
       ]);
     } catch (_) {

@@ -7,6 +7,7 @@ import 'package:speech_to_text/speech_recognition_result.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 
 import '../ia/clasificador.dart';
+import '../ia/fechas.dart';
 import '../main.dart';
 import '../modelos.dart';
 import '../tema.dart';
@@ -68,6 +69,9 @@ class _PantallaEditorState extends State<PantallaEditor> {
   Set<String> _formatos = {};
 
   bool _espacioManual = false;
+
+  /// La persona quitó el recordatorio a mano: Sinapsis no lo vuelve a poner.
+  bool _recordatorioDescartado = false;
   bool _saliendo = false;
   Sugerencia? _sugerencia;
   Timer? _espera;
@@ -469,15 +473,18 @@ class _PantallaEditorState extends State<PantallaEditor> {
       tituloNota: _nota.tituloVisible,
       actual: _nota.recordatorio,
       repetir: _nota.repetir,
+      aviso: _nota.aviso,
     );
     if (r == null) return;
     HapticFeedback.selectionClick();
     setState(() {
       _nota.recordatorio = r.fecha;
       _nota.repetir = r.fecha == null ? 0 : r.repetir;
+      _nota.aviso = r.aviso;
+      _nota.hecho = false;
     });
     if (r.fecha != null) {
-      final ok = await Recordatorios.pedirPermiso();
+      final ok = await Recordatorios.pedirPermiso(exacta: r.aviso == 2);
       if (!ok && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
             content: Text('Sin permiso de notificaciones el aviso no se mostrará. Puedes darlo en Ajustes de Android.')));
@@ -511,11 +518,24 @@ class _PantallaEditorState extends State<PantallaEditor> {
     if (_nota.estaVacia) {
       if (!_esNueva) almacen.borrarNota(_nota);
     } else {
+      // Sinapsis revisa si la nota es un recordatorio ("recuérdame pagar la luz mañana a las 9").
+      if (_nota.recordatorio == null && !_recordatorioDescartado) {
+        final r = detectarRecordatorio('${_titulo.text}\n${_nota.cuerpo}', DateTime.now());
+        if (r.esRecordatorio && r.fecha != null) {
+          _nota.recordatorio = r.fecha!.fecha;
+          _nota.aviso = r.aviso;
+          _nota.hecho = false;
+          if (_nota.titulo.trim().isEmpty) _nota.titulo = r.titulo;
+          aviso = 'Sinapsis lo convirtió en ${Recordatorios.nombresAviso[r.aviso].toLowerCase()}: ${describirFecha(r.fecha!.fecha)}';
+          await Recordatorios.pedirPermiso(exacta: r.aviso == 2);
+          if (!mounted) return;
+        }
+      }
       if (_nota.espacioId == null && !_espacioManual) {
         final s = almacen.sugerirPara(_nota);
         if (s.encontro && ajustes.iaAutomatica) {
           _nota.espacioId = s.espacioId;
-          aviso = 'Sinapsis la guardó en ${almacen.espacio(s.espacioId)?.nombre}';
+          aviso = [aviso, 'Guardada en ${almacen.espacio(s.espacioId)?.nombre}'].whereType<String>().join(' · ');
         } else {
           final d = await preguntarDestino(context, _nota, s);
           if (!mounted) return;
@@ -682,9 +702,9 @@ class _PantallaEditorState extends State<PantallaEditor> {
                             child: Align(
                               alignment: Alignment.centerLeft,
                               child: InputChip(
-                                avatar: Icon(Icons.alarm_rounded, size: 16, color: t.textoBarra),
+                                avatar: Icon(iconosAviso[_nota.aviso.clamp(0, 2).toInt()], size: 16, color: t.textoBarra),
                                 label: Text(
-                                  describirFecha(_nota.recordatorio!) +
+                                  '${Recordatorios.nombresAviso[_nota.aviso.clamp(0, 2).toInt()]} · ${describirFecha(_nota.recordatorio!)}' +
                                       (_nota.repetir == 0 ? '' : ' · ${nombresRepetir[_nota.repetir].toLowerCase()}'),
                                 ),
                                 labelStyle: TextStyle(color: t.textoBarra, fontSize: 13),
@@ -695,6 +715,7 @@ class _PantallaEditorState extends State<PantallaEditor> {
                                 onDeleted: () => setState(() {
                                   _nota.recordatorio = null;
                                   _nota.repetir = 0;
+                                  _recordatorioDescartado = true;
                                 }),
                               ),
                             ),

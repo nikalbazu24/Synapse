@@ -9,6 +9,7 @@ import '../widgets/tarjeta_nota.dart';
 import 'desbloqueo.dart';
 import 'editor.dart';
 import 'nuevo_espacio.dart';
+import 'recordatorios.dart';
 
 /// Lista de notas: de un espacio o de una colección que se arma sola.
 class PantallaListaNotas extends StatelessWidget {
@@ -122,6 +123,7 @@ class PantallaListaNotas extends StatelessWidget {
                   ]),
                   const SizedBox(height: 16),
                 ],
+                if (e != null) ..._recordatoriosDe(context, t, e),
                 if (notas.isEmpty)
                   Padding(
                     padding: const EdgeInsets.only(top: 40),
@@ -142,6 +144,38 @@ class PantallaListaNotas extends StatelessWidget {
       },
     );
   }
+}
+
+/// Apartado de recordatorios dentro de un espacio.
+List<Widget> _recordatoriosDe(BuildContext context, Tinta t, Espacio e) {
+  final recs = almacen.notasDe(e.id).where((n) => n.recordatorio != null && !n.hecho).toList()
+    ..sort((a, b) => a.recordatorio!.compareTo(b.recordatorio!));
+  if (recs.isEmpty) return [];
+  final ahora = DateTime.now();
+  return [
+    Row(children: [
+      Icon(Icons.notifications_active_outlined, size: 16, color: t.textoSuave),
+      const SizedBox(width: 6),
+      Expanded(
+        child: Text('RECORDATORIOS',
+            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, letterSpacing: 0.5, color: t.textoSuave)),
+      ),
+      TextButton(
+        onPressed: () =>
+            Navigator.of(context).push(MaterialPageRoute(builder: (_) => PantallaRecordatorios(espacioInicial: e.id))),
+        child: Text('Ver todos (${recs.length})'),
+      ),
+    ]),
+    for (final n in recs.take(4))
+      FilaRecordatorio(
+        nota: n,
+        mostrarEspacio: n.espacioId != e.id,
+        atrasado: n.repetir == 0 && n.recordatorio!.isBefore(ahora),
+      ),
+    const SizedBox(height: 12),
+    Text('NOTAS', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, letterSpacing: 0.5, color: t.textoSuave)),
+    const SizedBox(height: 8),
+  ];
 }
 
 /// Búsqueda en todas las notas, mientras escribes.

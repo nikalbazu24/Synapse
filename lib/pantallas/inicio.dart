@@ -16,6 +16,7 @@ import 'foto.dart';
 import 'lista_notas.dart';
 import 'nuevo_espacio.dart';
 import 'personalizar.dart';
+import 'recordatorios.dart';
 import 'voz.dart';
 
 class PantallaInicio extends StatefulWidget {
@@ -35,6 +36,13 @@ class _PantallaInicioState extends State<PantallaInicio> {
   void dispose() {
     _scroll.dispose();
     super.dispose();
+  }
+
+  /// Recordatorios pendientes para hoy (y atrasados).
+  int get _recordatoriosHoy {
+    final a = DateTime.now();
+    final manana = DateTime(a.year, a.month, a.day + 1);
+    return almacen.notas.where((n) => n.recordatorio != null && !n.hecho && n.recordatorio!.isBefore(manana) && notaVisible(n)).length;
   }
 
   String get _saludo {
@@ -138,6 +146,11 @@ class _PantallaInicioState extends State<PantallaInicio> {
               Text('Tu cuaderno', style: letraTitulo(ajustes, size: 30, color: t.texto)),
             ]),
           ),
+          IconButton(
+            tooltip: 'Buscar',
+            onPressed: () => _ir(const PantallaBuscar()),
+            icon: Icon(Icons.search_rounded, color: t.texto),
+          ),
           _Chip(
             icono: Icons.edit_outlined,
             texto: 'Editar inicio',
@@ -221,9 +234,9 @@ class _PantallaInicioState extends State<PantallaInicio> {
           ),
         );
     return Row(children: [
-      dato(pendientes, 'por hacer', () => _ir(PantallaListaNotas.listas())),
+      dato(_recordatoriosHoy, 'recordatorios hoy', () => _ir(const PantallaRecordatorios())),
       const SizedBox(width: 8),
-      dato(vozSemana, 'audios de la semana', () => _ir(PantallaListaNotas.vozSemana())),
+      dato(pendientes, 'por hacer', () => _ir(PantallaListaNotas.listas())),
       const SizedBox(width: 8),
       dato(sinOrdenar, 'sin ordenar', () => _ir(PantallaListaNotas.sinOrdenar())),
     ]);
@@ -352,6 +365,7 @@ class _PantallaInicioState extends State<PantallaInicio> {
     final opciones = [
       (Icons.notes_rounded, 'Texto', () => _ir(PantallaEditor(tipoNuevo: TipoNota.texto))),
       (Icons.checklist_rounded, 'Lista', () => _ir(PantallaEditor(tipoNuevo: TipoNota.lista))),
+      (Icons.add_alarm_rounded, 'Recordatorio', () => _ir(const PantallaRecordatorios())),
       (Icons.mic_none_rounded, 'Voz', () => _ir(const PantallaVoz())),
       (Icons.document_scanner_outlined, 'Foto', () => _ir(const PantallaFoto())),
     ];
@@ -426,7 +440,26 @@ class _PantallaInicioState extends State<PantallaInicio> {
           setState(() => _menuAbierto = false);
           _scroll.animateTo(0, duration: Movimiento.largo, curve: Movimiento.curva);
         }, activo: true),
-        item(Icons.search_rounded, 'Buscar', () => _ir(const PantallaBuscar())),
+        Expanded(
+          child: Semantics(
+            button: true,
+            label: 'Recordatorios',
+            child: InkResponse(
+              onTap: () => _ir(const PantallaRecordatorios()),
+              radius: 28,
+              child: SizedBox(
+                height: 52,
+                child: Badge(
+                  isLabelVisible: _recordatoriosHoy > 0,
+                  label: Text('$_recordatoriosHoy'),
+                  backgroundColor: const Color(0xFFE0613A),
+                  alignment: const AlignmentDirectional(0.35, -0.55),
+                  child: Center(child: Icon(Icons.notifications_none_rounded, color: t.textoBarra.withValues(alpha: 0.55))),
+                ),
+              ),
+            ),
+          ),
+        ),
         Expanded(
           child: Semantics(
             button: true,

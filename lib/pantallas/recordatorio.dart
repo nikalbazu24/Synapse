@@ -7,7 +7,10 @@ import 'sugerencia.dart' show SimboloSinapsis;
 
 /// Lo que eligió la persona en la hoja de recordatorio.
 class EleccionRecordatorio {
-  const EleccionRecordatorio(this.fecha, this.repetir);
+  const EleccionRecordatorio(this.fecha, this.repetir, [this.aviso = 0]);
+
+  /// 0 notificación, 1 alerta, 2 alarma.
+  final int aviso;
 
   /// null = quitar el recordatorio.
   final DateTime? fecha;
@@ -39,6 +42,7 @@ Future<EleccionRecordatorio?> elegirRecordatorio(
   required String tituloNota,
   DateTime? actual,
   int repetir = 0,
+  int aviso = 0,
 }) {
   return showModalBottomSheet<EleccionRecordatorio>(
     context: context,
@@ -47,12 +51,13 @@ Future<EleccionRecordatorio?> elegirRecordatorio(
     useSafeArea: true,
     backgroundColor: Tinta.de(context).superficie,
     sheetAnimationStyle: AnimationStyle(duration: Movimiento.largo, curve: Movimiento.curva),
-    builder: (_) => _HojaRecordatorio(texto: textoNota, titulo: tituloNota, actual: actual, repetir: repetir),
+    builder: (_) => _HojaRecordatorio(texto: textoNota, titulo: tituloNota, actual: actual, repetir: repetir, aviso: aviso),
   );
 }
 
 class _HojaRecordatorio extends StatefulWidget {
-  const _HojaRecordatorio({required this.texto, required this.titulo, this.actual, required this.repetir});
+  const _HojaRecordatorio({required this.texto, required this.titulo, this.actual, required this.repetir, required this.aviso});
+  final int aviso;
   final String texto;
   final String titulo;
   final DateTime? actual;
@@ -64,6 +69,7 @@ class _HojaRecordatorio extends StatefulWidget {
 
 class _HojaRecordatorioState extends State<_HojaRecordatorio> {
   late int _repetir = widget.repetir;
+  late int _aviso = widget.aviso;
   late DateTime? _elegida = widget.actual;
   late final FechaDetectada? _detectada = detectarFecha(widget.texto, DateTime.now());
 
@@ -170,6 +176,18 @@ class _HojaRecordatorioState extends State<_HojaRecordatorio> {
             _elegirFecha,
           ),
           const SizedBox(height: 8),
+          Text('Tipo de aviso', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: t.textoSuave)),
+          const SizedBox(height: 8),
+          Row(children: [
+            for (var i = 0; i < 3; i++)
+              Expanded(
+                child: Padding(
+                  padding: EdgeInsets.only(right: i < 2 ? 8 : 0),
+                  child: _TipoAviso(indice: i, elegido: _aviso == i, onTap: () => setState(() => _aviso = i)),
+                ),
+              ),
+          ]),
+          const SizedBox(height: 14),
           Text('Repetir', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: t.textoSuave)),
           const SizedBox(height: 8),
           Wrap(spacing: 8, runSpacing: 8, children: [
@@ -181,7 +199,7 @@ class _HojaRecordatorioState extends State<_HojaRecordatorio> {
             width: double.infinity,
             height: 52,
             child: FilledButton(
-              onPressed: _elegida == null ? null : () => Navigator.of(context).pop(EleccionRecordatorio(_elegida, _repetir)),
+              onPressed: _elegida == null ? null : () => Navigator.of(context).pop(EleccionRecordatorio(_elegida, _repetir, _aviso)),
               style: FilledButton.styleFrom(
                 backgroundColor: t.barra,
                 foregroundColor: t.textoBarra,
@@ -198,6 +216,46 @@ class _HojaRecordatorioState extends State<_HojaRecordatorio> {
               ),
             ),
         ]),
+      ),
+    );
+  }
+}
+
+const iconosAviso = [Icons.notifications_none_rounded, Icons.priority_high_rounded, Icons.alarm_rounded];
+const explicacionAviso = ['Aviso normal', 'Con sonido y vibración fuertes', 'Suena hasta que la apagas'];
+
+class _TipoAviso extends StatelessWidget {
+  const _TipoAviso({required this.indice, required this.elegido, required this.onTap});
+  final int indice;
+  final bool elegido;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Tinta.de(context);
+    return Semantics(
+      button: true,
+      selected: elegido,
+      label: '${['Notificación', 'Alerta', 'Alarma'][indice]}: ${explicacionAviso[indice]}',
+      child: GestureDetector(
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: Movimiento.corto,
+          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
+          decoration: BoxDecoration(
+            color: elegido ? t.barra : t.fondo,
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Column(children: [
+            Icon(iconosAviso[indice], color: elegido ? t.textoBarra : t.texto),
+            const SizedBox(height: 4),
+            Text(['Notificación', 'Alerta', 'Alarma'][indice],
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: elegido ? t.textoBarra : t.texto)),
+            Text(explicacionAviso[indice],
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 11, color: elegido ? t.textoBarra.withValues(alpha: 0.8) : t.textoSuave)),
+          ]),
+        ),
       ),
     );
   }
