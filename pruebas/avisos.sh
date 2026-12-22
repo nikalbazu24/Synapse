@@ -17,6 +17,9 @@ adb shell pm grant $P android.permission.POST_NOTIFICATIONS
 adb shell settings put system screen_off_timeout 1800000
 adb shell settings put secure show_ime_with_hard_keyboard 1
 adb shell locksettings set-pin 1234
+adb shell settings put global hide_error_dialogs 1
+adb shell settings put secure assistant ""
+sleep 45; adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null 2>&1
 adb logcat -c
 adb shell am start -n $P/.MainActivity
 sleep 14; foto 01-inicio
@@ -38,7 +41,7 @@ for i in 0 1; do adb shell dumpsys notification --noredact | grep -q "Prueba tip
 adb shell cmd statusbar expand-notifications; sleep 2; foto 04-avisos; adb shell cmd statusbar collapse; sleep 1
 
 # Bloquear el teléfono y esperar la alarma.
-adb shell input keyevent 26; sleep 2
+adb shell input keyevent 223; sleep 2
 espera "Prueba tipo 2" 70 && anota "alarma con el telefono bloqueado: LLEGO" || anota "alarma: NO LLEGO"
 sleep 12; foto 05-alarma-bloqueado
 adb shell dumpsys notification --noredact | grep -q "Prueba tipo 2" && anota "alarma 12 s despues: sigue sonando" || anota "alarma 12 s despues: NO LLEGO a mantenerse, se callo sola"
