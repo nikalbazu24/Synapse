@@ -1,0 +1,10 @@
+SYNAPSE_PRUEBA permiso=true exactas=true programados=3 guardadas=3
+proceso tras cerrarla a la fuerza: []
+nota sin cerrar: SE GUARDO
+su recordatorio: SE GUARDO
+aviso tipo 0 con la app cerrada: LLEGO
+aviso tipo 1 con la app cerrada: LLEGO
+alarma con el telefono bloqueado: LLEGO
+alarma 12 s despues: sigue sonando
+alarma apagada: si
+caidas: 0

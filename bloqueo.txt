@@ -1,0 +1,4 @@
+  mCurrentFocus=Window{2582b16 u0 com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity}
+    isKeyguardShowing=false
+  mCurrentFocus=Window{e247d14 u0 cl.nikalbazu.synapse/cl.nikalbazu.synapse.MainActivity}
+    isKeyguardShowing=true

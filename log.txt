@@ -1,0 +1,4 @@
+12-22 14:56:13.325  5612  5657 I flutter : [IMPORTANT:flutter/shell/platform/android/android_context_gl_impeller.cc(105)] Using the Impeller rendering backend (OpenGLES).
+12-22 14:56:22.289  5612  5612 I flutter : SYNAPSE_PRUEBA permiso=true exactas=true programados=3 guardadas=3
+12-22 15:00:44.357  6690  6960 I flutter : [IMPORTANT:flutter/shell/platform/android/android_context_gl_impeller.cc(105)] Using the Impeller rendering backend (OpenGLES).
+12-22 15:00:48.318  6690  6690 I flutter : SYNAPSE_PRUEBA permiso=true exactas=true programados=1 guardadas=3
