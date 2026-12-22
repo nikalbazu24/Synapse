@@ -1,3 +1,5 @@
+import 'dart:ui' show PointMode;
+
 import 'package:flutter/material.dart';
 
 import '../modelos.dart';
@@ -23,11 +25,17 @@ class PintorPatron extends CustomPainter {
     final inicio = -(desplazamiento % paso);
     switch (tipo) {
       case Cubierta.puntos:
-        for (var y = inicio; y < size.height; y += paso) {
-          for (var x = paso / 2; x < size.width; x += paso) {
-            canvas.drawCircle(Offset(x, y), 1.1, p);
-          }
-        }
+        // Todos los puntos en una sola orden: antes eran más de mil por cuadro.
+        canvas.drawPoints(
+          PointMode.points,
+          [
+            for (var y = inicio; y < size.height; y += paso)
+              for (var x = paso / 2; x < size.width; x += paso) Offset(x, y),
+          ],
+          p
+            ..strokeWidth = 2.2
+            ..strokeCap = StrokeCap.round,
+        );
       case Cubierta.lineas:
         final l = paso * 1.7;
         for (var y = -(desplazamiento % l); y < size.height; y += l) {
@@ -79,7 +87,7 @@ class FondoPapel extends StatelessWidget {
       color: fondo,
       child: Stack(children: [
         Positioned.fill(
-          child: AnimatedSwitcher(
+          child: RepaintBoundary(child: AnimatedSwitcher(
             duration: const Duration(milliseconds: 420),
             child: KeyedSubtree(
               key: ValueKey(tipo),
@@ -90,7 +98,7 @@ class FondoPapel extends StatelessWidget {
                       builder: (_, __) => patron(scroll!.hasClients ? scroll!.offset * 0.5 : 0),
                     ),
             ),
-          ),
+          )),
         ),
         child,
       ]),

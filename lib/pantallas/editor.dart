@@ -78,6 +78,7 @@ class _PantallaEditorState extends State<PantallaEditor> {
 
   // Dictado dentro de la nota.
   final _voz = SpeechToText();
+  late final AppLifecycleListener _ciclo;
   bool _vozLista = false;
   bool _dictando = false;
   String _parcial = '';
@@ -86,6 +87,8 @@ class _PantallaEditorState extends State<PantallaEditor> {
   void initState() {
     super.initState();
     _esNueva = widget.nota == null;
+    // Si sales de la app sin tocar "volver", la nota ya queda guardada.
+    _ciclo = AppLifecycleListener(onHide: _autoguardar);
     _nota = widget.nota ??
         widget.notaNueva ??
         Nota(
@@ -116,6 +119,7 @@ class _PantallaEditorState extends State<PantallaEditor> {
   @override
   void dispose() {
     _espera?.cancel();
+    _ciclo.dispose();
     _voz.cancel();
     _titulo.dispose();
     for (final c in _textos.values) {
@@ -183,7 +187,19 @@ class _PantallaEditorState extends State<PantallaEditor> {
     final todo = '${_titulo.text} ${_nota.bloques.where((b) => b.tipo == TipoBloque.texto).map((b) => b.texto).join(' ')}';
     _nota.etiquetas = RegExp(r'#([A-Za-zÁÉÍÓÚÜÑáéíóúüñ0-9_]+)').allMatches(todo).map((m) => m.group(1)!).toSet().toList();
     _espera?.cancel();
-    _espera = Timer(const Duration(milliseconds: 700), _pensar);
+    _espera = Timer(const Duration(milliseconds: 700), () {
+      _pensar();
+      _autoguardar();
+    });
+  }
+
+  /// Una nota sin texto pero con recordatorio también cuenta.
+  bool get _sinNada => _nota.estaVacia && _nota.recordatorio == null;
+
+  /// Guarda mientras escribes, sin ordenar ni preguntar nada todavía.
+  void _autoguardar() {
+    if (_saliendo || _sinNada) return;
+    almacen.guardarNota(_nota);
   }
 
   void _pensar() {
@@ -203,6 +219,7 @@ class _PantallaEditorState extends State<PantallaEditor> {
       _nota.espacioId = s!.espacioId;
       _espacioManual = true;
     });
+    _autoguardar();
   }
 
   Future<void> _elegirEspacio() async {
@@ -212,6 +229,7 @@ class _PantallaEditorState extends State<PantallaEditor> {
       _nota.espacioId = d.espacioId;
       _espacioManual = true;
     });
+    _autoguardar();
   }
 
   // ---------- Bloques ----------
@@ -273,6 +291,7 @@ class _PantallaEditorState extends State<PantallaEditor> {
         ..removeAt(i)
         ..insert(j, b);
     });
+    _autoguardar();
   }
 
   Future<void> _opcionesBloque(Bloque b) async {
@@ -346,6 +365,7 @@ class _PantallaEditorState extends State<PantallaEditor> {
     if (trazos == null) return;
     if (existente != null) {
       setState(() => existente.trazos = trazos);
+      _autoguardar();
       if (trazos.isEmpty) _quitar(existente);
     } else if (trazos.isNotEmpty) {
       _insertar(Bloque(tipo: TipoBloque.dibujo, trazos: trazos));
@@ -483,8 +503,14 @@ class _PantallaEditorState extends State<PantallaEditor> {
       _nota.aviso = r.aviso;
       _nota.hecho = false;
     });
+    if (r.fecha == null) {
+      _recordatorioDescartado = true;
+      if (almacen.nota(_nota.id) != null) almacen.guardarNota(_nota);
+    } else {
+      _autoguardar();
+    }
     if (r.fecha != null) {
-      final ok = await Recordatorios.pedirPermiso(exacta: r.aviso == 2);
+      final ok = await Recordatorios.pedirPermiso(exacta: true);
       if (!ok && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
             content: Text('Sin permiso de notificaciones el aviso no se mostrará. Puedes darlo en Ajustes de Android.')));
@@ -515,8 +541,14 @@ class _PantallaEditorState extends State<PantallaEditor> {
     final mensajero = ScaffoldMessenger.of(context);
     String? aviso;
 
-    if (_nota.estaVacia) {
-      if (!_esNueva) almacen.borrarNota(_nota);
+    if (_sinNada) {
+      if (almacen.nota(_nota.id) != null) almacen.borrarNota(_nota);
+    } else if (_nota.estaVacia) {
+      // Solo tiene recordatorio: se guarda igual, con un nombre para reconocerlo.
+      _nota.titulo = 'Recordatorio';
+      _limpiar();
+      almacen.guardarNota(_nota);
+      aviso = 'Recordatorio guardado: ${describirFecha(_nota.recordatorio!)}';
     } else {
       // Sinapsis revisa si la nota es un recordatorio ("recuérdame pagar la luz mañana a las 9").
       if (_nota.recordatorio == null && !_recordatorioDescartado) {
@@ -527,7 +559,7 @@ class _PantallaEditorState extends State<PantallaEditor> {
           _nota.hecho = false;
           if (_nota.titulo.trim().isEmpty) _nota.titulo = r.titulo;
           aviso = 'Sinapsis lo convirtió en ${Recordatorios.nombresAviso[r.aviso].toLowerCase()}: ${describirFecha(r.fecha!.fecha)}';
-          await Recordatorios.pedirPermiso(exacta: r.aviso == 2);
+          await Recordatorios.pedirPermiso(exacta: true);
           if (!mounted) return;
         }
       }
@@ -576,12 +608,13 @@ class _PantallaEditorState extends State<PantallaEditor> {
   void _borrar() {
     final nota = _nota;
     final mensajero = ScaffoldMessenger.of(context);
-    if (!_esNueva) almacen.borrarNota(nota);
+    final guardada = almacen.nota(nota.id) != null;
+    if (guardada) almacen.borrarNota(nota);
     setState(() => _saliendo = true);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       Navigator.of(context).pop();
-      if (!_esNueva) {
+      if (guardada) {
         mensajero.showSnackBar(SnackBar(
           content: const Text('Nota borrada'),
           action: SnackBarAction(label: 'Deshacer', onPressed: () => almacen.restaurarNota(nota)),
@@ -651,6 +684,7 @@ class _PantallaEditorState extends State<PantallaEditor> {
               onPressed: () {
                 HapticFeedback.lightImpact();
                 setState(() => _nota.fijada = !_nota.fijada);
+                _autoguardar();
               },
             ),
             PopupMenuButton<String>(
@@ -712,11 +746,14 @@ class _PantallaEditorState extends State<PantallaEditor> {
                                 side: BorderSide.none,
                                 deleteIconColor: t.textoBarra,
                                 onPressed: _recordatorio,
-                                onDeleted: () => setState(() {
-                                  _nota.recordatorio = null;
-                                  _nota.repetir = 0;
-                                  _recordatorioDescartado = true;
-                                }),
+                                onDeleted: () {
+                                  setState(() {
+                                    _nota.recordatorio = null;
+                                    _nota.repetir = 0;
+                                    _recordatorioDescartado = true;
+                                  });
+                                  if (almacen.nota(_nota.id) != null) almacen.guardarNota(_nota);
+                                },
                               ),
                             ),
                           ),
@@ -787,6 +824,7 @@ class _PantallaEditorState extends State<PantallaEditor> {
                 onChanged: (v) {
                   HapticFeedback.selectionClick();
                   setState(() => i.hecho = v ?? false);
+                  _autoguardar();
                 },
               ),
               Expanded(
@@ -839,14 +877,15 @@ class _PantallaEditorState extends State<PantallaEditor> {
       case TipoBloque.imagen:
         return GestureDetector(
           onLongPress: () => _opcionesBloque(b),
-          child: FutureBuilder<String>(
-            future: almacen.carpetaFotos(),
-            builder: (context, carpeta) => ClipRRect(
+          child: Builder(
+            builder: (context) => ClipRRect(
               borderRadius: BorderRadius.circular(ajustes.radio * 0.8),
-              child: carpeta.hasData
+              child: almacen.rutaFotos != null
                   ? Image.file(
-                      File('${carpeta.data}/${b.archivo}'),
+                      File('${almacen.rutaFotos}/${b.archivo}'),
                       fit: BoxFit.cover,
+                      // Se abre al tamaño de la pantalla, no al de la cámara: gasta mucha menos memoria.
+                      cacheWidth: (MediaQuery.sizeOf(context).width * MediaQuery.devicePixelRatioOf(context)).round(),
                       semanticLabel: 'Foto de la nota',
                       errorBuilder: (_, __, ___) => Container(height: 80, color: t.borde, alignment: Alignment.center, child: const Text('No se encontró la foto')),
                     )

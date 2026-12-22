@@ -179,7 +179,17 @@ class Clasificador {
       RegExp(r"[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+").allMatches(texto).map((m) => m.group(0)!);
 
   /// Texto → raíces sin palabras vacías.
+  /// Recuerda los textos ya analizados: la IA los vuelve a mirar en cada pausa al escribir.
   static List<String> tokenizar(String texto) {
+    final previo = _memoria.remove(texto);
+    if (previo != null) return _memoria[texto] = previo;
+    if (_memoria.length >= 400) _memoria.remove(_memoria.keys.first);
+    return _memoria[texto] = _tokenizar(texto);
+  }
+
+  static final _memoria = <String, List<String>>{};
+
+  static List<String> _tokenizar(String texto) {
     final out = <String>[];
     for (final p in _palabras(texto)) {
       final w = quitarTildes(p.toLowerCase());

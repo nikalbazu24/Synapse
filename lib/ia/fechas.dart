@@ -29,6 +29,23 @@ String _limpio(String s) => s
 
 FechaDetectada? detectarFecha(String texto, DateTime ahora) {
   final t = _limpio(texto);
+
+  // "en 10 minutos", "en media hora", "dentro de 2 horas", "en 3 dias".
+  final rel = _relativa.firstMatch(t);
+  if (rel != null) {
+    final cantidad = switch (rel.group(1)!) { 'un' || 'una' => 1, final c => int.tryParse(c) ?? 0 };
+    final u = rel.group(2)!;
+    final media = rel.group(3) != null;
+    if (rel.group(1) == 'media') {
+      return FechaDetectada(ahora.add(const Duration(minutes: 30)), 'en media hora');
+    }
+    if (cantidad > 0 && cantidad < 1000) {
+      if (u.startsWith('min')) return FechaDetectada(ahora.add(Duration(minutes: cantidad)), rel.group(0)!);
+      if (u.startsWith('h')) {
+        return FechaDetectada(ahora.add(Duration(hours: cantidad, minutes: media ? 30 : 0)), rel.group(0)!);
+      }
+    }
+  }
   DateTime? dia;
   String? frase;
 
@@ -92,8 +109,17 @@ FechaDetectada? detectarFecha(String texto, DateTime ahora) {
     hora = int.parse(conPuntos.group(1)!);
     minuto = int.parse(conPuntos.group(2)!);
   }
-  if (hora != null && hora < 12 && RegExp(r'\bde la (tarde|noche)\b').hasMatch(t)) hora += 12;
-  if (hora != null && hora >= 1 && hora <= 5 && aLas != null &&
+  // "9 pm", "a las 9 p.m.", "8 am".
+  final ampm = RegExp(r'\b(\d{1,2})(?:[:.](\d{2}))? ?([ap])\.? ?m\b').firstMatch(t);
+  if (ampm != null) {
+    final h = int.parse(ampm.group(1)!);
+    if (h >= 1 && h <= 12) {
+      hora = h % 12 + (ampm.group(3) == 'p' ? 12 : 0);
+      minuto = int.tryParse(ampm.group(2) ?? '') ?? 0;
+    }
+  }
+  if (hora != null && hora < 12 && ampm == null && RegExp(r'\bde la (tarde|noche)\b').hasMatch(t)) hora += 12;
+  if (hora != null && hora >= 1 && hora <= 5 && aLas != null && ampm == null &&
       !RegExp(r'\b(de la manana|de la madrugada|alarma|despiertame|despertar)\b').hasMatch(t)) {
     // "a las 3" casi siempre es de la tarde.
     hora += 12;
@@ -111,9 +137,21 @@ FechaDetectada? detectarFecha(String texto, DateTime ahora) {
     return FechaDetectada(f, 'a las $hh:$mm');
   }
   final f = DateTime(dia.year, dia.month, dia.day, (hora ?? 8).clamp(0, 23).toInt(), hora == null ? 30 : minuto);
-  if (!f.isAfter(ahora)) return null;
+  if (!f.isAfter(ahora)) {
+    if (dia != base) return null;
+    // "hoy a las 8" escrito a las 10: solo puede ser a las 20:00.
+    final tarde = f.add(const Duration(hours: 12));
+    if (hora != null && hora < 12 && ampm == null && !RegExp(r'\bde la manana\b').hasMatch(t) && tarde.day == f.day && tarde.isAfter(ahora)) {
+      return FechaDetectada(tarde, frase!);
+    }
+    // "hoy" sin hora: dentro de una hora.
+    if (hora == null) return FechaDetectada(ahora.add(const Duration(hours: 1)), frase!);
+    return null;
+  }
   return FechaDetectada(f, frase!);
 }
+
+final _relativa = RegExp(r'\b(?:en|dentro de) (\d{1,3}|un|una|media) (minutos?|min|horas?|hrs?|h)\b( y media)?');
 
 /// Lo que Sinapsis entiende de una nota rápida que parece recordatorio.
 class RecordatorioDetectado {
@@ -151,6 +189,8 @@ RecordatorioDetectado detectarRecordatorio(String texto, DateTime ahora) {
   // Título: se quitan las palabras de pedido y las de fecha y hora.
   var titulo = texto.trim();
   final quitar = [
+    RegExp(r'\b(en|dentro de) (\d{1,3}|una?|media) (minutos?|min|horas?|hrs?|h)\b( y media)?', caseSensitive: false),
+    RegExp(r'\b(a las? )?\d{1,2}([:.]\d{2})? ?[ap]\.? ?m\b\.?', caseSensitive: false),
     RegExp(r'^(por favor\s+)?(recu[ée]rdame|recordarme|recordar|av[ií]same|acu[ée]rdate( de)?|no olvidar|no olvides|que no se me olvide|pon(me)? una alarma( para)?|alarma( para)?|despi[ée]rtame)\s*(que |de |a |para )?',
         caseSensitive: false),
     RegExp(r'\b(pasado )?mañana\b(?! (?:temprano|en la))', caseSensitive: false),

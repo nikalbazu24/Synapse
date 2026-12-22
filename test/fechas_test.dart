@@ -70,4 +70,27 @@ void main() {
     expect(r.aviso, 1);
     expect(r.esRecordatorio, isTrue);
   });
+
+  test('tiempos relativos', () {
+    final m = detectarRecordatorio('recuérdame sacar la ropa en 10 minutos', ahora);
+    expect(m.fecha!.fecha, DateTime(2026, 12, 20, 21, 10));
+    expect(m.titulo, 'Sacar la ropa');
+    expect(m.esRecordatorio, isTrue);
+    expect(detectarFecha('llamar en media hora', ahora)!.fecha, DateTime(2026, 12, 20, 21, 30));
+    expect(detectarFecha('apagar el horno en una hora y media', ahora)!.fecha, DateTime(2026, 12, 20, 22, 30));
+    expect(detectarFecha('salir dentro de 2 horas', ahora)!.fecha, DateTime(2026, 12, 20, 23));
+  });
+
+  test('horas con am y pm', () {
+    expect(detectarFecha('cena mañana a las 9 pm', ahora)!.fecha, DateTime(2026, 12, 21, 21));
+    expect(detectarFecha('cita mañana 3:30 p.m.', ahora)!.fecha, DateTime(2026, 12, 21, 15, 30));
+    expect(detectarFecha('bus mañana a las 5 am', ahora)!.fecha, DateTime(2026, 12, 21, 5));
+    expect(detectarRecordatorio('recordar cena mañana a las 9 pm', ahora).titulo, 'Cena');
+  });
+
+  test('hoy a una hora que ya pasó en la mañana es de la noche', () {
+    final diez = DateTime(2026, 12, 22, 10, 19);
+    expect(detectarFecha('cena hoy a las 8', diez)!.fecha, DateTime(2026, 12, 22, 20));
+    expect(detectarFecha('comprar pan hoy', diez)!.fecha, DateTime(2026, 12, 22, 11, 19));
+  });
 }

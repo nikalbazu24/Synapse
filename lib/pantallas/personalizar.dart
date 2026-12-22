@@ -7,6 +7,7 @@ import '../modelos.dart';
 import '../tema.dart';
 import '../widgets/papel.dart';
 import 'actualizar.dart';
+import 'avisos.dart';
 import 'desbloqueo.dart';
 
 /// Personalizar: cada cambio se ve en la vista previa y en toda la app al instante.
@@ -223,6 +224,13 @@ class PantallaPersonalizar extends StatelessWidget {
                     onChanged: (v) => cambiar((a) => a.verPestanas = v),
                   ),
                 ]),
+              ),
+              etiqueta('Avisos y alarmas'),
+              Material(
+                color: t.superficie,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: t.borde)),
+                clipBehavior: Clip.antiAlias,
+                child: const PanelAvisos(),
               ),
               etiqueta('Seguridad'),
               Container(

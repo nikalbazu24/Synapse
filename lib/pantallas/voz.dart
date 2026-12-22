@@ -69,6 +69,7 @@ class _PantallaVozState extends State<PantallaVoz> with TickerProviderStateMixin
           _parar(guardar: false);
         },
       );
+      if (!mounted) return;
       if (_disponible) {
         final idiomas = await _voz.locales();
         final ids = idiomas.map((l) => l.localeId).toList();
@@ -79,13 +80,13 @@ class _PantallaVozState extends State<PantallaVoz> with TickerProviderStateMixin
         setState(() => _error = 'El dictado no está disponible. Revisa el permiso de micrófono en Ajustes de Android.');
       }
     } catch (e) {
-      setState(() => _error = 'No se pudo iniciar el dictado: $e');
+      if (mounted) setState(() => _error = 'No se pudo iniciar el dictado: $e');
     }
     if (mounted) setState(() {});
   }
 
   void _escuchar() {
-    if (!_disponible) return;
+    if (!_disponible || !mounted) return;
     _voz.listen(
       onResult: _alResultado,
       localeId: _idioma,

@@ -57,6 +57,11 @@ jobs:
           SYNAPSE_FIRMA_CLAVE: ${{ secrets.SYNAPSE_FIRMA_CLAVE }}
         run: bash scripts/compilar.sh "$VER" "${{ github.run_number }}"
 
+      - name: Revisar que los recordatorios sobrevivan a la compresión
+        run: |
+          pip install -q androguard==4.1.4
+          python3 scripts/revisar_apk.py build/app/outputs/flutter-apk/app-release.apk
+
       - name: Nombrar el APK
         run: cp build/app/outputs/flutter-apk/app-release.apk Synapse-v$VER.apk
 

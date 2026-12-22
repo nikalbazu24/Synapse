@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -50,12 +52,30 @@ class _PantallaRecordatoriosState extends State<PantallaRecordatorios> {
 
   @override
   void dispose() {
+    _espera?.cancel();
     _texto.dispose();
     super.dispose();
   }
 
+  Timer? _espera;
+  String _leido = '';
+
+  /// Espera una pausa al escribir antes de analizar el texto.
   void _leer() {
+    if (_texto.text.trim() == _leido) return;
+    _espera?.cancel();
+    if (_texto.text.trim().isEmpty) {
+      _leerAhora();
+    } else {
+      _espera = Timer(const Duration(milliseconds: 180), _leerAhora);
+    }
+  }
+
+  void _leerAhora() {
+    _espera?.cancel();
+    if (!mounted) return;
     final t = _texto.text.trim();
+    _leido = t;
     if (t.isEmpty) {
       setState(() => _det = null);
       return;
@@ -72,6 +92,7 @@ class _PantallaRecordatoriosState extends State<PantallaRecordatorios> {
   }
 
   Future<void> _agregar() async {
+    _leerAhora();
     final d = _det;
     if (d == null || _texto.text.trim().isEmpty) return;
     var fecha = d.fecha?.fecha;
@@ -95,7 +116,8 @@ class _PantallaRecordatoriosState extends State<PantallaRecordatorios> {
       aviso: aviso,
     );
     almacen.guardarNota(n);
-    await Recordatorios.pedirPermiso(exacta: aviso == 2);
+    final permiso = await Recordatorios.pedirPermiso(exacta: true);
+    if (!mounted) return;
     HapticFeedback.mediumImpact();
     _texto.clear();
     setState(() {
@@ -105,7 +127,9 @@ class _PantallaRecordatoriosState extends State<PantallaRecordatorios> {
     if (!mounted) return;
     final e = almacen.espacio(n.espacioId);
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text('${Recordatorios.nombresAviso[aviso]} · ${describirFecha(fecha!)}${e == null ? '' : ' · ${e.nombre}'}'),
+      content: Text(!permiso
+          ? 'Quedó guardado, pero Android tiene bloqueadas las notificaciones de Synapse. Actívalas en Ajustes para que te avise.'
+          : '${Recordatorios.nombresAviso[aviso]} · ${describirFecha(fecha!)}${e == null ? '' : ' · ${e.nombre}'}'),
       action: SnackBarAction(label: 'Deshacer', onPressed: () => almacen.borrarNota(n)),
     ));
   }
@@ -143,7 +167,7 @@ class _PantallaRecordatoriosState extends State<PantallaRecordatorios> {
       listenable: Listenable.merge([almacen, ajustes, bloqueo]),
       builder: (context, _) {
         final t = Tinta.de(context);
-        final todos = almacen.notas.where((n) => n.recordatorio != null && notaVisible(n)).toList()
+        final todos = almacen.notas.where((n) => n.recordatorio != null).toList()
           ..sort((a, b) => a.recordatorio!.compareTo(b.recordatorio!));
         final filtrados = todos.where((n) {
           if (_filtro == null) return true;
@@ -505,7 +529,7 @@ class FilaRecordatorio extends StatelessWidget {
                         color: n.hecho ? t.textoSuave : t.texto,
                         decoration: n.hecho ? TextDecoration.lineThrough : TextDecoration.none,
                       ),
-                      child: Text(n.tituloVisible, maxLines: 1, overflow: TextOverflow.ellipsis),
+                      child: Text(notaVisible(n) ? n.tituloVisible : 'Recordatorio privado', maxLines: 1, overflow: TextOverflow.ellipsis),
                     ),
                     Text(detalle, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: t.textoSuave)),
                   ]),

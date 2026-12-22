@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart' show Color;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/data/latest_all.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
@@ -23,8 +25,37 @@ class Recordatorios {
   /// Se llama cuando tocan un aviso o uno de sus botones.
   static void Function(String idNota, AccionAviso accion)? alTocar;
 
-  /// Si la app se abrió desde un aviso: el id de la nota.
+  /// Si la app se abrió desde un aviso: el id de la nota y el botón que tocó.
   static String? notaInicial;
+  static AccionAviso accionInicial = AccionAviso.abrir;
+
+  /// Las operaciones van de a una, en orden: así cancelar, programar y
+  /// posponer la misma nota no se pisan entre sí.
+  static Future<void> _fila = Future.value();
+  static Future<void> _enFila(Future<void> Function() tarea) {
+    final f = _fila.then((_) => tarea());
+    _fila = f.catchError((Object _) {});
+    return f;
+  }
+
+  /// Lo último que se programó de cada nota, para no repetir trabajo al autoguardar.
+  static final _programado = <String, String>{};
+
+  /// Un aviso que Android rechaza ya no se calla: queda en el reporte de errores.
+  static void _fallo(String que, Object e, StackTrace s) {
+    FlutterError.reportError(FlutterErrorDetails(
+      exception: e,
+      stack: s,
+      library: 'recordatorios',
+      context: ErrorDescription(que),
+    ));
+  }
+
+  static AccionAviso _accionDe(String? id) => switch (id) {
+        'posponer' => AccionAviso.posponer,
+        'hecho' => AccionAviso.hecho,
+        _ => AccionAviso.abrir,
+      };
 
   static const nombresAviso = ['Notificación', 'Alerta', 'Alarma'];
 
@@ -87,25 +118,79 @@ class Recordatorios {
         tz.setLocalLocation(tz.getLocation('America/Santiago'));
       }
       await _plugin.initialize(
-        const InitializationSettings(android: AndroidInitializationSettings('@mipmap/ic_launcher')),
+        const InitializationSettings(android: AndroidInitializationSettings('ic_aviso')),
         onDidReceiveNotificationResponse: (r) {
           final id = r.payload;
           if (id == null) return;
-          final accion = switch (r.actionId) {
-            'posponer' => AccionAviso.posponer,
-            'hecho' => AccionAviso.hecho,
-            _ => AccionAviso.abrir,
-          };
-          alTocar?.call(id, accion);
+          alTocar?.call(id, _accionDe(r.actionId));
         },
       );
       final lanzamiento = await _plugin.getNotificationAppLaunchDetails();
       if (lanzamiento?.didNotificationLaunchApp ?? false) {
         notaInicial = lanzamiento!.notificationResponse?.payload;
+        accionInicial = _accionDe(lanzamiento.notificationResponse?.actionId);
       }
       _listo = true;
-    } catch (e) {
-      debugPrint('Recordatorios no disponibles: $e');
+    } catch (e, s) {
+      // En las pruebas y en computadores no hay avisos de Android.
+      if (defaultTargetPlatform == TargetPlatform.android && !kDebugMode) {
+        _fallo('Al preparar los recordatorios', e, s);
+      }
+    }
+  }
+
+  /// Al abrir la app se vuelven a programar todos los recordatorios pendientes.
+  /// Así se recuperan los que Android perdió (por ejemplo, tras una falla).
+  static Future<void> reprogramarTodo(Iterable<Nota> notas, (String?, bool) Function(Nota) espacioDe) async {
+    if (!_listo) return;
+    try {
+      final p = await SharedPreferences.getInstance();
+      if ((p.getInt('avisos_formato') ?? 1) < 2) {
+        // Hasta la 0.2.15 los avisos se numeraban de otra forma: se limpian una sola vez.
+        await _plugin.cancelAll();
+        await p.setInt('avisos_formato', 2);
+      }
+    } catch (e, s) {
+      _fallo('Al limpiar los avisos antiguos', e, s);
+    }
+    for (final n in notas.where((n) => n.recordatorio != null && !n.hecho).toList()) {
+      final (espacio, privada) = espacioDe(n);
+      await programar(n, espacio: espacio, privada: privada, alAbrir: true);
+    }
+  }
+
+  /// Estado de los avisos, para la pantalla "Avisos" de Personalizar.
+  static Future<EstadoAvisos> estado() async {
+    if (!_listo) return const EstadoAvisos(false, false, 0);
+    try {
+      return EstadoAvisos(
+        await _android?.areNotificationsEnabled() ?? true,
+        await _android?.canScheduleExactNotifications() ?? true,
+        (await _plugin.pendingNotificationRequests()).length,
+      );
+    } catch (e, s) {
+      _fallo('Al revisar los avisos', e, s);
+      return const EstadoAvisos(false, false, 0);
+    }
+  }
+
+  /// Programa un aviso de prueba para dentro de unos segundos.
+  static Future<bool> probar(int aviso, {int segundos = 10}) async {
+    if (!_listo) return false;
+    try {
+      await _plugin.zonedSchedule(
+        aviso + 1,
+        'Prueba de Synapse',
+        '${nombresAviso[aviso]}: si ves esto, tus recordatorios funcionan',
+        tz.TZDateTime.now(tz.local).add(Duration(seconds: segundos)),
+        NotificationDetails(android: _detalles(aviso)),
+        androidScheduleMode: await _modo(aviso),
+        uiLocalNotificationDateInterpretation: UILocalNotificationDateInterpretation.absoluteTime,
+      );
+      return true;
+    } catch (e, s) {
+      _fallo('Al probar un aviso', e, s);
+      return false;
     }
   }
 
@@ -126,15 +211,34 @@ class Recordatorios {
     }
   }
 
-  static int _idBase(Nota n) => (n.id.hashCode & 0x3fffffff) * 8;
+  /// Número del aviso de una nota. Android solo acepta hasta 2^31 - 1, y tiene que
+  /// ser el mismo en todas las versiones de la app (por eso no se usa hashCode).
+  /// Cada nota ocupa 8 números: 0 a 6 para el recordatorio y 7 para "posponer".
+  @visibleForTesting
+  static int idBase(String idNota) {
+    var h = 0x811c9dc5;
+    for (final c in idNota.codeUnits) {
+      h = ((h ^ c) * 0x01000193) & 0xffffffff;
+    }
+    // Los primeros números quedan libres para los avisos de prueba.
+    return ((h % 0x0ffffffe) + 1) * 8;
+  }
 
-  static Future<void> cancelar(Nota n) async {
+  static Future<void> cancelar(Nota n) => _enFila(() async {
+        _programado.remove(n.id);
+        await _cancelar(n, 8);
+      });
+
+  static Future<void> _cancelar(Nota n, int cuantos) async {
     if (!_listo) return;
-    final base = _idBase(n);
-    for (var i = 0; i < 8; i++) {
+    final base = idBase(n.id);
+    for (var i = 0; i < cuantos; i++) {
       try {
         await _plugin.cancel(base + i);
-      } catch (_) {}
+      } catch (e, s) {
+        _fallo('Al cancelar un aviso', e, s);
+        return;
+      }
     }
   }
 
@@ -148,23 +252,34 @@ class Recordatorios {
   }
 
   /// Programa (o reprograma) el recordatorio de una nota.
-  static Future<void> programar(Nota n, {String? espacio}) async {
-    await cancelar(n);
+  /// Si el espacio tiene candado ([privada]), el aviso no muestra el contenido.
+  static Future<void> programar(Nota n, {String? espacio, bool privada = false, bool alAbrir = false}) =>
+      _enFila(() => _programar(n, espacio, privada, alAbrir));
+
+  static Future<void> _programar(Nota n, String? espacio, bool privada, bool alAbrir) async {
+    if (!_listo) return;
     final fecha = n.recordatorio;
-    if (!_listo || fecha == null || n.hecho) return;
+    final activo = fecha != null && !n.hecho;
+    final firma = activo ? '$fecha|${n.repetir}|${n.aviso}|$privada|$espacio|${n.tituloVisible}|${n.resumen}' : '';
+    if (_programado[n.id] == firma) return;
+    // Al abrir la app se respeta lo pospuesto (el número 7).
+    await _cancelar(n, alAbrir ? 7 : 8);
+    _programado[n.id] = firma;
+    if (!activo) return;
     if (n.repetir == 0 && !fecha.isAfter(DateTime.now())) return;
 
     final modo = await _modo(n.aviso);
-    final titulo = n.tituloVisible;
-    final cuerpo = [if (espacio != null) espacio, if (n.resumen.isNotEmpty && n.resumen != titulo) n.resumen].join(' · ');
+    final titulo = privada ? 'Recordatorio privado' : n.tituloVisible;
+    final cuerpo = privada ? (espacio ?? '') : [if (espacio != null) espacio, if (n.resumen.isNotEmpty && n.resumen != titulo) n.resumen].join(' · ');
     final detalles = NotificationDetails(android: _detalles(n.aviso));
-    final base = _idBase(n);
+    final base = idBase(n.id);
 
     tz.TZDateTime proxima(DateTime f) {
-      var t = tz.TZDateTime(tz.local, f.year, f.month, f.day, f.hour, f.minute);
+      var t = tz.TZDateTime(tz.local, f.year, f.month, f.day, f.hour, f.minute, f.second);
       final ahora = tz.TZDateTime.now(tz.local);
+      // Se avanza por día de calendario: la hora no se corre con el cambio de horario.
       while (n.repetir != 0 && t.isBefore(ahora)) {
-        t = t.add(Duration(days: n.repetir == 3 ? 7 : 1));
+        t = tz.TZDateTime(tz.local, t.year, t.month, t.day + (n.repetir == 3 ? 7 : 1), f.hour, f.minute);
       }
       return t;
     }
@@ -190,7 +305,7 @@ class Recordatorios {
           for (var d = DateTime.monday; d <= DateTime.friday; d++) {
             var t = proxima(fecha);
             while (t.weekday != d) {
-              t = t.add(const Duration(days: 1));
+              t = tz.TZDateTime(tz.local, t.year, t.month, t.day + 1, t.hour, t.minute);
             }
             await uno(base + d, t, DateTimeComponents.dayOfWeekAndTime);
           }
@@ -199,20 +314,24 @@ class Recordatorios {
         default:
           await uno(base, proxima(fecha), null);
       }
-    } catch (e) {
-      debugPrint('No se pudo programar el recordatorio: $e');
+    } catch (e, s) {
+      _programado.remove(n.id);
+      _fallo('Al programar un recordatorio', e, s);
     }
   }
 
   /// Vuelve a avisar en unos minutos, sin cambiar el recordatorio guardado.
-  static Future<void> posponer(Nota n, {int minutos = 10, String? espacio}) async {
+  static Future<void> posponer(Nota n, {int minutos = 10, String? espacio, bool privada = false}) =>
+      _enFila(() => _posponer(n, minutos, espacio, privada));
+
+  static Future<void> _posponer(Nota n, int minutos, String? espacio, bool privada) async {
     if (!_listo) return;
-    final base = _idBase(n);
+    final base = idBase(n.id);
     try {
       await _plugin.cancel(base + 7);
       await _plugin.zonedSchedule(
         base + 7,
-        n.tituloVisible,
+        privada ? 'Recordatorio privado' : n.tituloVisible,
         'Pospuesto $minutos min${espacio == null ? '' : ' · $espacio'}',
         tz.TZDateTime.now(tz.local).add(Duration(minutes: minutos)),
         NotificationDetails(android: _detalles(n.aviso)),
@@ -220,8 +339,16 @@ class Recordatorios {
         uiLocalNotificationDateInterpretation: UILocalNotificationDateInterpretation.absoluteTime,
         payload: n.id,
       );
-    } catch (e) {
-      debugPrint('No se pudo posponer: $e');
+    } catch (e, s) {
+      _fallo('Al posponer un aviso', e, s);
     }
   }
+}
+
+/// Permisos y avisos programados en este momento.
+class EstadoAvisos {
+  const EstadoAvisos(this.permiso, this.exactas, this.programados);
+  final bool permiso;
+  final bool exactas;
+  final int programados;
 }

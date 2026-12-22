@@ -8,6 +8,16 @@ import '../tema.dart';
 import 'desbloqueo.dart';
 import 'editor.dart';
 
+/// La app solo se muestra sobre la pantalla bloqueada mientras suena una alarma.
+/// Al responderla vuelve a quedar detrás del bloqueo del teléfono.
+Future<void> ocultarSobreBloqueo() async {
+  try {
+    await const MethodChannel('synapse/pantalla').invokeMethod<void>('ocultarSobreBloqueo');
+  } catch (_) {
+    // En computadores y en las pruebas no existe.
+  }
+}
+
 /// Detiene el aviso que está sonando. Si se repite, deja programado el próximo;
 /// si era de una sola vez, queda como hecho.
 Future<void> apagarAviso(Nota n) async {
@@ -22,7 +32,8 @@ Future<void> apagarAviso(Nota n) async {
 Future<void> posponerAviso(Nota n) async {
   await Recordatorios.cancelar(n);
   if (n.repetir != 0) almacen.guardarNota(n);
-  await Recordatorios.posponer(n, espacio: almacen.espacio(n.espacioId)?.nombre);
+  final (espacio, privada) = almacen.datosAviso(n);
+  await Recordatorios.posponer(n, espacio: espacio, privada: privada);
 }
 
 /// Pantalla completa de una alarma sonando.
@@ -47,12 +58,14 @@ class _PantallaAlarmaState extends State<PantallaAlarma> with SingleTickerProvid
   Future<void> _apagar() async {
     HapticFeedback.heavyImpact();
     await apagarAviso(widget.nota);
+    await ocultarSobreBloqueo();
     if (mounted) Navigator.of(context).pop();
   }
 
   Future<void> _posponer() async {
     HapticFeedback.mediumImpact();
     await posponerAviso(widget.nota);
+    await ocultarSobreBloqueo();
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Te aviso de nuevo en 10 minutos')));
     Navigator.of(context).pop();
@@ -61,6 +74,7 @@ class _PantallaAlarmaState extends State<PantallaAlarma> with SingleTickerProvid
   Future<void> _abrirNota() async {
     await Recordatorios.cancelar(widget.nota);
     if (widget.nota.repetir != 0) almacen.guardarNota(widget.nota);
+    await ocultarSobreBloqueo();
     if (!mounted) return;
     if (!await asegurarAcceso(context, almacen.espacio(widget.nota.espacioId))) return;
     if (mounted) {
@@ -106,7 +120,7 @@ class _PantallaAlarmaState extends State<PantallaAlarma> with SingleTickerProvid
               ),
             ),
             const Spacer(),
-            Text(n.tituloVisible,
+            Text(notaVisible(n) ? n.tituloVisible : 'Recordatorio privado',
                 textAlign: TextAlign.center, style: letraTitulo(ajustes, size: 26, color: Colors.white)),
             if (e != null)
               Padding(

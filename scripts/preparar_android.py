@@ -143,16 +143,133 @@ extra = """
 -keep class com.google.mlkit.** { *; }
 """
 actual = reglas.read_text(encoding="utf-8") if reglas.exists() else ""
+# Los recordatorios guardan los avisos con Gson, que necesita leer los tipos genéricos.
+# Sin estas reglas R8 los borra y cada aviso falla con "Missing type parameter".
+extra += """
+-keepattributes Signature
+-keepattributes *Annotation*
+-keepattributes InnerClasses,EnclosingMethod
+-keep class com.dexterous.** { *; }
+-keep class com.google.gson.** { *; }
+-keep class * extends com.google.gson.reflect.TypeToken { *; }
+-keep class * implements com.google.gson.TypeAdapterFactory
+-keep class * implements com.google.gson.JsonSerializer
+-keep class * implements com.google.gson.JsonDeserializer
+-keepclassmembers,allowobfuscation class * {
+  @com.google.gson.annotations.SerializedName <fields>;
+}
+"""
 if "mlkit" not in actual:
     reglas.write_text(actual + extra, encoding="utf-8")
     print("proguard-rules.pro listo")
 
-# Alarmas: la app puede mostrarse sobre la pantalla bloqueada y encenderla.
-xml = manifiesto.read_text(encoding="utf-8")
-if "android:showWhenLocked" not in xml:
-    xml = xml.replace('android:name=".MainActivity"', 'android:name=".MainActivity"\n            android:showWhenLocked="true"\n            android:turnScreenOn="true"', 1)
-    manifiesto.write_text(xml, encoding="utf-8")
-    print("MainActivity sobre la pantalla bloqueada")
+# Alarmas: la app se muestra sobre la pantalla bloqueada SOLO cuando suena una
+# alarma. Antes quedaba siempre visible y se podían leer las notas sin desbloquear.
+for actividad in pathlib.Path("android/app/src/main").rglob("MainActivity.*"):
+    paquete = re.search(r"^package\s+([\w.]+)", actividad.read_text(encoding="utf-8"), re.M).group(1)
+    codigo = """package __PAQUETE__
+
+import android.app.KeyguardManager
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import android.os.Bundle
+import android.view.WindowManager
+import io.flutter.embedding.android.FlutterFragmentActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
+
+class MainActivity : FlutterFragmentActivity() {
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "synapse/pantalla").setMethodCallHandler { call, result ->
+            if (call.method == "ocultarSobreBloqueo") {
+                sobreBloqueo(false)
+                result.success(null)
+            } else {
+                result.notImplemented()
+            }
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        revisarAlarma(intent)
+        super.onCreate(savedInstanceState)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        revisarAlarma(intent)
+        super.onNewIntent(intent)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (!bloqueado()) sobreBloqueo(false)
+        // Si el teclado se cerró fuera de la app, Android vuelve a informar el espacio libre.
+        window.decorView.requestApplyInsets()
+    }
+
+    private fun bloqueado() = (getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager).isKeyguardLocked
+
+    private fun revisarAlarma(intent: Intent?) {
+        if (intent?.action == "SELECT_NOTIFICATION" && bloqueado()) sobreBloqueo(true)
+    }
+
+    private fun sobreBloqueo(mostrar: Boolean) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+            setShowWhenLocked(mostrar)
+            setTurnScreenOn(mostrar)
+        } else {
+            @Suppress("DEPRECATION")
+            val marcas = WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
+            if (mostrar) window.addFlags(marcas) else window.clearFlags(marcas)
+        }
+    }
+}
+"""
+    destino = actividad.with_suffix(".kt")
+    destino.write_text(codigo.replace("__PAQUETE__", paquete), encoding="utf-8")
+    if destino != actividad:
+        actividad.unlink()
+    print(destino, "lista para alarmas")
+
+# Ícono de los avisos: una silueta blanca (con el ícono de la app Android muestra un cuadro).
+res = pathlib.Path("android/app/src/main/res")
+(res / "drawable").mkdir(parents=True, exist_ok=True)
+(res / "raw").mkdir(parents=True, exist_ok=True)
+(res / "drawable/ic_aviso.xml").write_text("""<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="32" android:viewportHeight="32">
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="2.4" android:strokeLineCap="round"
+        android:pathData="M8,9 L16,16 L24,9 M16,16 L16,25" />
+    <path android:fillColor="#FFFFFF" android:pathData="M4,9 a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0" />
+    <path android:fillColor="#FFFFFF" android:pathData="M20,9 a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0" />
+    <path android:fillColor="#FFFFFF" android:pathData="M12,25 a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0" />
+</vector>
+""", encoding="utf-8")
+(res / "raw/keep.xml").write_text("""<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:keep="@drawable/ic_aviso" />
+""", encoding="utf-8")
+
+# Sin las piezas para procesadores de PC (x86): los celulares no las usan y pesan más de 40 MB.
+# La prueba en el Android virtual sí las necesita (SYNAPSE_X86=1).
+import os
+
+if os.environ.get("SYNAPSE_X86") != "1":
+    for nombre in ["android/app/build.gradle.kts", "android/app/build.gradle"]:
+        g = pathlib.Path(nombre)
+        if not g.exists():
+            continue
+        lineas = ('excludes += listOf("lib/x86/**", "lib/x86_64/**")' if nombre.endswith(".kts")
+                  else "excludes += ['lib/x86/**', 'lib/x86_64/**']")
+        g.write_text(g.read_text(encoding="utf-8") + """
+android {
+    packaging {
+        jniLibs {
+            %s
+        }
+    }
+}
+""" % lineas, encoding="utf-8")
 
 # Firma fija: así cada versión nueva se puede instalar encima de la anterior.
 # La llave NO está en el repositorio: GitHub la entrega desde sus "secrets"
@@ -213,6 +330,8 @@ android {
 """
         g.write_text(texto, encoding="utf-8")
         print(nombre, "firmado con la llave fija de Synapse")
+elif os.environ.get("SYNAPSE_PRUEBA") == "1":
+    print("Compilación de prueba: sin la llave fija (no se publica)")
 else:
     # Sin llave fija no se publica: una versión con llave distinta no se puede instalar encima.
     print("::error::Faltan los secrets SYNAPSE_FIRMA y SYNAPSE_FIRMA_CLAVE en GitHub (Settings › Secrets and variables › Actions).")

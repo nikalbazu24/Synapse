@@ -51,6 +51,7 @@ class _HojaGrabarState extends State<_HojaGrabar> {
   String? _nombre;
   String? _error;
   bool _grabando = false;
+  bool _cerrada = false;
 
   @override
   void initState() {
@@ -88,6 +89,8 @@ class _HojaGrabarState extends State<_HojaGrabar> {
   }
 
   Future<void> _terminar({required bool guardar}) async {
+    if (_cerrada) return;
+    _cerrada = true;
     _reloj?.cancel();
     await _amp?.cancel();
     String? ruta;
@@ -109,10 +112,23 @@ class _HojaGrabarState extends State<_HojaGrabar> {
     Navigator.of(context).pop(Grabacion(_nombre!, _tiempo));
   }
 
+  Future<void> _soltar() async {
+    try {
+      final ruta = await _grabadora.stop();
+      if (ruta != null) await File(ruta).delete();
+    } catch (_) {}
+    await _grabadora.dispose();
+  }
+
   @override
   void dispose() {
     _reloj?.cancel();
     _amp?.cancel();
+    // Cerrada con el botón atrás de Android: se suelta el micrófono igual.
+    if (!_cerrada) {
+      _cerrada = true;
+      _soltar();
+    }
     super.dispose();
   }
 
@@ -214,7 +230,7 @@ class _ReproductorAudioState extends State<ReproductorAudio> {
     try {
       if (_sonando) {
         await _player.pause();
-        setState(() => _sonando = false);
+        if (mounted) setState(() => _sonando = false);
       } else {
         final carpeta = await almacen.carpetaAudio();
         if (_pos > Duration.zero) {
@@ -222,7 +238,7 @@ class _ReproductorAudioState extends State<ReproductorAudio> {
         } else {
           await _player.play(DeviceFileSource('$carpeta/${widget.archivo}'));
         }
-        setState(() => _sonando = true);
+        if (mounted) setState(() => _sonando = true);
       }
     } catch (e) {
       if (mounted) {

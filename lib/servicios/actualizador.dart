@@ -38,6 +38,17 @@ class Actualizador extends ChangeNotifier {
       versionActual = info.version;
       numeroActual = int.tryParse(info.buildNumber) ?? 0;
     } catch (_) {}
+    _borrarDescargas();
+  }
+
+  /// Borra los instaladores ya usados: cada uno ocupa decenas de MB.
+  Future<void> _borrarDescargas() async {
+    try {
+      await for (final f in (await getTemporaryDirectory()).list()) {
+        final nombre = f.uri.pathSegments.last;
+        if (f is File && nombre.startsWith('Synapse-') && nombre.endsWith('.apk')) await f.delete();
+      }
+    } catch (_) {}
   }
 
   /// Revisa una vez al día al abrir la app, sin molestar si no hay internet.
@@ -93,6 +104,7 @@ class Actualizador extends ChangeNotifier {
       final archivo = File('${dir.path}/Synapse-${v.nombre}.apk');
       final cliente = http.Client();
       final resp = await cliente.send(http.Request('GET', Uri.parse(v.apk)));
+      if (resp.statusCode != 200) throw 'GitHub respondió ${resp.statusCode}';
       final total = resp.contentLength ?? v.bytes;
       final salida = archivo.openWrite();
       var recibidos = 0;
@@ -100,20 +112,22 @@ class Actualizador extends ChangeNotifier {
         salida.add(trozo);
         recibidos += trozo.length;
         if (total > 0) {
-          progreso = recibidos / total;
-          notifyListeners();
+          final avance = recibidos / total;
+          // Se avisa a la pantalla cada 1 %, no por cada trozo.
+          if (avance - (progreso ?? 0) >= 0.01) {
+            progreso = avance;
+            notifyListeners();
+          }
         }
       }
       await salida.close();
       cliente.close();
+      if (total > 0 && recibidos != total) throw 'la descarga quedó incompleta';
       progreso = 1;
       notifyListeners();
       final r = await OpenFilex.open(archivo.path, type: 'application/vnd.android.package-archive');
       if (r.type != ResultType.done) {
         error = 'Android no abrió el instalador (${r.message}). Puedes descargarlo desde la página.';
-      } else {
-        error = 'Si Android dice "No se instaló la app", desinstala Synapse una vez e instala la nueva. '
-            'Pasa solo al venir de una versión anterior a la 0.2.14.';
       }
     } catch (e) {
       error = 'No se pudo descargar: $e';

@@ -19,6 +19,7 @@ import 'servicios/actualizador.dart';
 import 'servicios/bloqueo.dart';
 import 'servicios/recordatorios.dart';
 import 'tema.dart';
+import 'widgets/teclado.dart';
 
 final ajustes = Ajustes();
 final almacen = Almacen();
@@ -30,8 +31,20 @@ Future<void> main() async {
   runZonedGuarded(() async {
     WidgetsFlutterBinding.ensureInitialized();
     Errores.instalar();
-    await Future.wait([ajustes.cargar(), almacen.cargar(), bloqueo.cargar(), Recordatorios.iniciar(), actualizador.cargar()]);
+    // Si una parte falla, la app abre igual y el error queda en el reporte.
+    Future<void> seguro(Future<void> f) => f.catchError((Object e, StackTrace s) {
+          FlutterError.reportError(FlutterErrorDetails(exception: e, stack: s, library: 'inicio'));
+        });
+    await Future.wait([
+      seguro(ajustes.cargar()),
+      seguro(almacen.cargar()),
+      seguro(bloqueo.cargar()),
+      seguro(Recordatorios.iniciar()),
+      seguro(actualizador.cargar()),
+    ]);
     runApp(const SynapseApp());
+    unawaited(Recordatorios.reprogramarTodo(almacen.notas, almacen.datosAviso));
+    unawaited(almacen.limpiarArchivos());
   }, (error, stack) {
     // Los errores fuera de Flutter también se anotan.
     FlutterError.reportError(FlutterErrorDetails(exception: error, stack: stack));
@@ -59,7 +72,7 @@ class _SynapseAppState extends State<SynapseApp> {
     Future.delayed(const Duration(seconds: 3), actualizador.revisarDiario);
     final inicial = Recordatorios.notaInicial;
     if (inicial != null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _abrirNota(inicial, AccionAviso.abrir));
+      WidgetsBinding.instance.addPostFrameCallback((_) => _abrirNota(inicial, Recordatorios.accionInicial));
     }
   }
 
@@ -72,15 +85,20 @@ class _SynapseAppState extends State<SynapseApp> {
   /// Responde a un aviso: abrir la nota (o la alarma que suena), posponer o marcar hecho.
   Future<void> _abrirNota(String id, AccionAviso accion) async {
     final n = almacen.nota(id);
-    if (n == null) return;
+    if (n == null) {
+      ocultarSobreBloqueo();
+      return;
+    }
     final mensajero = navegador.currentContext == null ? null : ScaffoldMessenger.maybeOf(navegador.currentContext!);
     switch (accion) {
       case AccionAviso.posponer:
         await posponerAviso(n);
+        ocultarSobreBloqueo();
         mensajero?.showSnackBar(const SnackBar(content: Text('Te aviso de nuevo en 10 minutos')));
         return;
       case AccionAviso.hecho:
         await apagarAviso(n);
+        ocultarSobreBloqueo();
         mensajero?.showSnackBar(SnackBar(content: Text('${n.tituloVisible}: hecho')));
         return;
       case AccionAviso.abrir:
@@ -90,6 +108,7 @@ class _SynapseAppState extends State<SynapseApp> {
           navegador.currentState?.push(MaterialPageRoute(builder: (_) => PantallaAlarma(nota: n)));
           return;
         }
+        ocultarSobreBloqueo();
         final ctx = navegador.currentContext;
         if (ctx == null) return;
         if (!await asegurarAcceso(ctx, almacen.espacio(n.espacioId))) return;
@@ -148,7 +167,7 @@ class _SynapseAppState extends State<SynapseApp> {
         darkTheme: construirTema(ajustes, Brightness.dark),
         themeAnimationDuration: Movimiento.largo,
         themeAnimationCurve: Movimiento.curva,
-        builder: (context, child) => AvisoDeError(child: child ?? const SizedBox()),
+        builder: (context, child) => AvisoDeError(child: SinTecladoFantasma(child: child ?? const SizedBox())),
         home: const PantallaInicio(),
       ),
     );

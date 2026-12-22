@@ -42,7 +42,7 @@ class _PantallaInicioState extends State<PantallaInicio> {
   int get _recordatoriosHoy {
     final a = DateTime.now();
     final manana = DateTime(a.year, a.month, a.day + 1);
-    return almacen.notas.where((n) => n.recordatorio != null && !n.hecho && n.recordatorio!.isBefore(manana) && notaVisible(n)).length;
+    return almacen.notas.where((n) => n.recordatorio != null && !n.hecho && n.recordatorio!.isBefore(manana)).length;
   }
 
   String get _saludo {
@@ -90,6 +90,8 @@ class _PantallaInicioState extends State<PantallaInicio> {
         ];
 
         return Scaffold(
+          // Aquí no se escribe: el teclado de otra pantalla no debe encoger el inicio.
+          resizeToAvoidBottomInset: false,
           body: FondoPapel(
             tipo: ajustes.papel,
             fondo: t.fondo,
@@ -138,7 +140,6 @@ class _PantallaInicioState extends State<PantallaInicio> {
   }
 
   Widget _encabezado(Tinta t) => Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
         children: [
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -203,12 +204,9 @@ class _PantallaInicioState extends State<PantallaInicio> {
       );
 
   Widget _hoy(Tinta t) {
-    final ahora = DateTime.now();
-    final semana = ahora.subtract(const Duration(days: 7));
     final pendientes = almacen.notas
         .where((n) => n.tipo == TipoNota.lista)
         .fold<int>(0, (s, n) => s + n.items.where((i) => !i.hecho).length);
-    final vozSemana = almacen.notas.where((n) => n.tipo == TipoNota.voz && n.creada.isAfter(semana)).length;
     final sinOrdenar = almacen.sinOrdenar.length;
     Widget dato(int n, String texto, VoidCallback onTap) => Expanded(
           child: GestureDetector(
@@ -243,7 +241,6 @@ class _PantallaInicioState extends State<PantallaInicio> {
   }
 
   Widget _titulo(Tinta t, String texto, {String? accion, VoidCallback? onAccion}) => Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
         children: [
           Expanded(child: Text(texto, style: letraTitulo(ajustes, size: 19, color: t.texto))),
           if (accion != null)

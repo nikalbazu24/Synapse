@@ -90,8 +90,8 @@ class _HojaRecordatorioState extends State<_HojaRecordatorio> {
     final base = _elegida ?? DateTime.now().add(const Duration(hours: 1));
     final dia = await showDatePicker(
       context: context,
-      initialDate: base,
-      firstDate: DateTime.now().subtract(const Duration(days: 1)),
+      initialDate: base.isBefore(DateTime.now()) ? DateTime.now() : base,
+      firstDate: DateTime.now(),
       lastDate: DateTime.now().add(const Duration(days: 365 * 3)),
     );
     if (dia == null || !mounted) return;
@@ -132,6 +132,7 @@ class _HojaRecordatorioState extends State<_HojaRecordatorio> {
         );
 
     final det = _detectada;
+    final pasada = _elegida != null && _repetir == 0 && !_elegida!.isAfter(DateTime.now());
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
       child: SingleChildScrollView(
@@ -199,13 +200,13 @@ class _HojaRecordatorioState extends State<_HojaRecordatorio> {
             width: double.infinity,
             height: 52,
             child: FilledButton(
-              onPressed: _elegida == null ? null : () => Navigator.of(context).pop(EleccionRecordatorio(_elegida, _repetir, _aviso)),
+              onPressed: _elegida == null || pasada ? null : () => Navigator.of(context).pop(EleccionRecordatorio(_elegida, _repetir, _aviso)),
               style: FilledButton.styleFrom(
                 backgroundColor: t.barra,
                 foregroundColor: t.textoBarra,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
               ),
-              child: Text(_elegida == null ? 'Elige cuándo' : 'Recordarme · ${describirFecha(_elegida!)}', style: const TextStyle(fontSize: 16)),
+              child: Text(_elegida == null ? 'Elige cuándo' : pasada ? 'Esa hora ya pasó: elige otra' : 'Recordarme · ${describirFecha(_elegida!)}', style: const TextStyle(fontSize: 16)),
             ),
           ),
           if (widget.actual != null)

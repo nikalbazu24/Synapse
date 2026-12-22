@@ -13,34 +13,96 @@ import 'servicios/recordatorios.dart';
 /// Todo vive en un índice JSON y, además, cada nota se copia como archivo
 /// Markdown en la carpeta "notas", para que nunca queden encerradas en la app.
 class Almacen extends ChangeNotifier {
+  /// [carpeta] solo se usa en las pruebas; en el teléfono es la carpeta privada de la app.
+  Almacen({Directory? carpeta}) : _carpeta = carpeta;
+  final Directory? _carpeta;
+
   final List<Nota> notas = [];
   final List<Espacio> espacios = [];
   final Clasificador clasificador = Clasificador();
   Directory? _dir;
   bool listo = false;
 
+  /// Todo se leyó completo. Si algo vino dañado no se borra ningún archivo.
+  bool _lecturaLimpia = true;
+
+  String? get rutaFotos => _dir == null ? null : '${_dir!.path}/fotos';
+
   Future<void> cargar() async {
     try {
-      final base = await getApplicationDocumentsDirectory();
+      final base = _carpeta ?? await getApplicationDocumentsDirectory();
       _dir = Directory('${base.path}/synapse');
       await Directory('${_dir!.path}/notas').create(recursive: true);
       final indice = File('${_dir!.path}/indice.json');
-      if (await indice.exists()) {
-        final j = jsonDecode(await indice.readAsString()) as Map<String, dynamic>;
-        espacios.addAll((j['espacios'] as List? ?? [])
-            .map((e) => Espacio.fromJson(Map<String, dynamic>.from(e as Map))));
-        notas.addAll((j['notas'] as List? ?? [])
-            .map((e) => Nota.fromJson(Map<String, dynamic>.from(e as Map))));
-      } else {
-        _sembrar();
+      final respaldo = File('${_dir!.path}/indice.respaldo.json');
+      final habia = await indice.exists() || await respaldo.exists();
+      if (!await _leer(indice)) {
+        // Nunca se pisa un archivo que no se pudo leer: queda aparte para rescatarlo.
+        if (await indice.exists()) {
+          await indice.rename('${_dir!.path}/indice.danado-${DateTime.now().millisecondsSinceEpoch}.json');
+        }
+        if (!await _leer(respaldo)) {
+          if (habia) _lecturaLimpia = false;
+          _sembrar();
+        }
         await guardar();
       }
-    } catch (e) {
-      debugPrint('No se pudo cargar el almacén: $e');
-      if (espacios.isEmpty) _sembrar();
+    } catch (e, s) {
+      _lecturaLimpia = false;
+      FlutterError.reportError(FlutterErrorDetails(exception: e, stack: s, library: 'almacén', context: ErrorDescription('Al abrir las notas')));
+      if (espacios.isEmpty && notas.isEmpty) _sembrar();
     }
     listo = true;
     notifyListeners();
+  }
+
+  /// Lee un índice. Una nota dañada se salta sin perder las demás.
+  Future<bool> _leer(File f) async {
+    if (!await f.exists()) return false;
+    try {
+      final j = jsonDecode(await f.readAsString()) as Map<String, dynamic>;
+      final es = <Espacio>[];
+      final ns = <Nota>[];
+      void cada(String clave, void Function(Map<String, dynamic>) leer) {
+        for (final e in j[clave] as List? ?? []) {
+          try {
+            leer(Map<String, dynamic>.from(e as Map));
+          } catch (_) {
+            _lecturaLimpia = false;
+          }
+        }
+      }
+
+      cada('espacios', (m) => es.add(Espacio.fromJson(m)));
+      cada('notas', (m) => ns.add(Nota.fromJson(m)));
+      if (!_lecturaLimpia) await f.copy('${_dir!.path}/indice.danado-${DateTime.now().millisecondsSinceEpoch}.json');
+      espacios.addAll(es);
+      notas.addAll(ns);
+      return true;
+    } catch (_) {
+      _lecturaLimpia = false;
+      return false;
+    }
+  }
+
+  /// Borra audios y fotos que ya no pertenecen a ninguna nota (de hace más de un día).
+  Future<void> limpiarArchivos() async {
+    final d = _dir;
+    if (d == null || !_lecturaLimpia) return;
+    try {
+      final usados = {for (final n in notas) for (final b in n.bloques) if (b.archivo != null) b.archivo!};
+      final limite = DateTime.now().subtract(const Duration(days: 1));
+      for (final sub in ['audio', 'fotos']) {
+        final c = Directory('${d.path}/$sub');
+        if (!await c.exists()) continue;
+        await for (final f in c.list()) {
+          if (f is! File || usados.contains(f.uri.pathSegments.last)) continue;
+          if ((await f.lastModified()).isBefore(limite)) await f.delete();
+        }
+      }
+    } catch (e) {
+      debugPrint('No se pudo limpiar: $e');
+    }
   }
 
   /// Espacios y notas de ejemplo la primera vez que abres la app.
@@ -192,7 +254,24 @@ class Almacen extends ChangeNotifier {
     notifyListeners();
     guardar();
     _escribirMarkdown(n);
-    Recordatorios.programar(n, espacio: espacio(n.espacioId)?.nombre);
+    _avisar(n);
+  }
+
+  /// El nombre del espacio y si alguno de sus niveles tiene candado.
+  (String?, bool) datosAviso(Nota n) {
+    var e = espacio(n.espacioId);
+    final nombre = e?.nombre;
+    var vueltas = 0;
+    while (e != null && vueltas++ < 20) {
+      if (e.conPin) return (nombre, true);
+      e = espacio(e.padreId);
+    }
+    return (nombre, false);
+  }
+
+  void _avisar(Nota n) {
+    final (nombre, privada) = datosAviso(n);
+    Recordatorios.programar(n, espacio: nombre, privada: privada);
   }
 
   void borrarNota(Nota n) {
@@ -240,6 +319,10 @@ class Almacen extends ChangeNotifier {
   void actualizarEspacio(Espacio e) {
     notifyListeners();
     guardar();
+    // El aviso muestra el nombre del espacio, o lo esconde si ahora tiene candado.
+    for (final n in notasDe(e.id)) {
+      if (n.recordatorio != null) _avisar(n);
+    }
   }
 
   /// Mueve un espacio dentro de otro (o a la raíz con null). Evita ciclos.
@@ -276,7 +359,27 @@ class Almacen extends ChangeNotifier {
     guardar();
   }
 
-  Future<void> guardar() async {
+  Future<void>? _guardando;
+  bool _otraVez = false;
+
+  /// Guarda de a uno: si llega otro cambio mientras se escribe, se vuelve a
+  /// guardar al terminar. Dos escrituras a la vez podían dañar el archivo.
+  Future<void> guardar() {
+    if (_guardando != null) {
+      _otraVez = true;
+      return _guardando!;
+    }
+    return _guardando = _guardarTodo().whenComplete(() => _guardando = null);
+  }
+
+  Future<void> _guardarTodo() async {
+    do {
+      _otraVez = false;
+      await _escribir();
+    } while (_otraVez);
+  }
+
+  Future<void> _escribir() async {
     final d = _dir;
     if (d == null) return;
     try {
@@ -287,9 +390,12 @@ class Almacen extends ChangeNotifier {
       });
       final tmp = File('${d.path}/indice.tmp');
       await tmp.writeAsString(datos, flush: true);
-      await tmp.rename('${d.path}/indice.json');
-    } catch (e) {
-      debugPrint('No se pudo guardar: $e');
+      // La versión anterior queda de respaldo por si algo falla.
+      final indice = File('${d.path}/indice.json');
+      if (await indice.exists()) await indice.rename('${d.path}/indice.respaldo.json');
+      await tmp.rename(indice.path);
+    } catch (e, s) {
+      FlutterError.reportError(FlutterErrorDetails(exception: e, stack: s, library: 'almacén', context: ErrorDescription('Al guardar las notas')));
     }
   }
 
