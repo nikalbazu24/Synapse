@@ -72,6 +72,10 @@ class _PantallaEditorState extends State<PantallaEditor> {
 
   /// La persona quitó el recordatorio a mano: Sinapsis no lo vuelve a poner.
   bool _recordatorioDescartado = false;
+
+  /// El recordatorio que puso Sinapsis sola, y el texto del que lo sacó.
+  RecordatorioDetectado? _automatico;
+  String _textoLeido = '';
   bool _saliendo = false;
   Sugerencia? _sugerencia;
   Timer? _espera;
@@ -88,7 +92,7 @@ class _PantallaEditorState extends State<PantallaEditor> {
     super.initState();
     _esNueva = widget.nota == null;
     // Si sales de la app sin tocar "volver", la nota ya queda guardada.
-    _ciclo = AppLifecycleListener(onHide: _alSalirDeLaApp);
+    _ciclo = AppLifecycleListener(onInactive: _alSalirDeLaApp, onHide: _alSalirDeLaApp);
     _nota = widget.nota ??
         widget.notaNueva ??
         Nota(
@@ -194,14 +198,21 @@ class _PantallaEditorState extends State<PantallaEditor> {
   }
 
   /// "Recuérdame regar las plantas en 40 minutos": pone el aviso. Devuelve qué entendió.
+  /// Si lo puso Sinapsis y el texto cambia, lo vuelve a leer; si lo elegiste tú, no lo toca.
   RecordatorioDetectado? _ponerRecordatorio() {
-    if (_nota.recordatorio != null || _recordatorioDescartado) return null;
-    final r = detectarRecordatorio('${_titulo.text}\n${_nota.cuerpo}', DateTime.now());
-    if (!r.esRecordatorio || r.fecha == null) return null;
+    if (_recordatorioDescartado || (_nota.recordatorio != null && _automatico == null)) return null;
+    final texto = '${_titulo.text}\n${_nota.cuerpo}';
+    if (_automatico != null && texto == _textoLeido) return _automatico;
+    final r = detectarRecordatorio(texto, DateTime.now());
+    _textoLeido = texto;
+    if (!r.esRecordatorio || r.fecha == null) {
+      if (_automatico != null) _nota.recordatorio = null;
+      return _automatico = null;
+    }
     _nota.recordatorio = r.fecha!.fecha;
     _nota.aviso = r.aviso;
     _nota.hecho = false;
-    return r;
+    return _automatico = r;
   }
 
   /// Si sales de la app sin tocar "volver", el aviso queda puesto igual.
@@ -516,6 +527,7 @@ class _PantallaEditorState extends State<PantallaEditor> {
     if (r == null) return;
     HapticFeedback.selectionClick();
     setState(() {
+      _automatico = null;
       _nota.recordatorio = r.fecha;
       _nota.repetir = r.fecha == null ? 0 : r.repetir;
       _nota.aviso = r.aviso;
@@ -763,6 +775,7 @@ class _PantallaEditorState extends State<PantallaEditor> {
                                 onPressed: _recordatorio,
                                 onDeleted: () {
                                   setState(() {
+                                    _automatico = null;
                                     _nota.recordatorio = null;
                                     _nota.repetir = 0;
                                     _recordatorioDescartado = true;

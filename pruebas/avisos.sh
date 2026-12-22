@@ -36,6 +36,8 @@ adb shell kill -9 "$(adb shell pidof $P)"; sleep 1
 anota "proceso tras cerrarla a la fuerza: [$(adb shell pidof $P)]"
 if adb shell cat /data/data/$P/app_flutter/synapse/indice.json | grep -q "regar las plantas"; then anota "nota sin cerrar: SE GUARDO"; else anota "nota sin cerrar: NO SE GUARDO"; fi
 
+if adb shell cat /data/data/$P/app_flutter/synapse/indice.json | grep -o "regar las plantas.*" | grep -q '"recordatorio"'; then anota "su recordatorio: SE GUARDO"; else anota "su recordatorio: NO SE GUARDO"; fi
+
 espera "Prueba tipo 1" 120
 for i in 0 1; do adb shell dumpsys notification --noredact | grep -q "Prueba tipo $i" && anota "aviso tipo $i con la app cerrada: LLEGO" || anota "aviso tipo $i: NO LLEGO"; done
 adb shell cmd statusbar expand-notifications; sleep 2; foto 04-avisos; adb shell cmd statusbar collapse; sleep 1

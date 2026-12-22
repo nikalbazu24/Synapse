@@ -40,6 +40,28 @@ void main() {
     t.takeException();
   });
 
+  testWidgets('al salir de la app a medio escribir, el aviso queda puesto y se corrige', (t) async {
+    await t.pumpWidget(const MaterialApp(home: PantallaEditor()));
+    Nota nota() => almacen.notas.firstWhere((n) => n.titulo.contains('las llaves'));
+    void salirYVolver() {
+      for (final e in [AppLifecycleState.inactive, AppLifecycleState.resumed]) {
+        t.binding.handleAppLifecycleStateChanged(e);
+      }
+    }
+
+    await t.enterText(find.byType(TextField).first, 'recuérdame las llaves mañana');
+    salirYVolver();
+    expect(nota().recordatorio?.hour, 8);
+    await t.enterText(find.byType(TextField).first, 'recuérdame las llaves mañana a las 19');
+    salirYVolver();
+    expect(nota().recordatorio?.hour, 19);
+    await t.enterText(find.byType(TextField).first, 'las llaves');
+    salirYVolver();
+    expect(nota().recordatorio, isNull);
+    await t.pump(const Duration(seconds: 2));
+    t.takeException();
+  });
+
   testWidgets('el espacio de un teclado que ya no está se ignora', (t) async {
     t.view.devicePixelRatio = 1;
     t.view.physicalSize = const Size(400, 800);
