@@ -108,9 +108,16 @@ class _PantallaInicioState extends State<PantallaInicio> {
                   itemBuilder: (_, i) => bloques[i],
                 ),
                 if (ajustes.verPestanas)
-                  Positioned(
-                    right: 0,
-                    top: ajustes.verCaptura ? 176 : 104,
+                  ListenableBuilder(
+                    listenable: actualizador,
+                    // Bajan si arriba está el aviso de versión nueva, para no tapar la barra de captura.
+                    builder: (_, pestanas) => AnimatedPositioned(
+                      duration: Movimiento.medio,
+                      curve: Movimiento.curva,
+                      right: 0,
+                      top: (ajustes.verCaptura ? 176.0 : 104.0) + (actualizador.disponible != null ? 72 : 0),
+                      child: pestanas!,
+                    ),
                     child: PestanasEspacios(
                       espacios: raices,
                       onElegir: _abrirEspacio,
@@ -226,13 +233,13 @@ class _PantallaInicioState extends State<PantallaInicio> {
                   curve: Movimiento.curva,
                   builder: (_, v, __) => Text('${v.round()}', style: letraTitulo(ajustes, size: 20, color: t.texto)),
                 ),
-                Text(texto, style: TextStyle(fontSize: 12, color: t.textoSuave)),
+                Text(texto, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: t.textoSuave)),
               ]),
             ),
           ),
         );
     return Row(children: [
-      dato(_recordatoriosHoy, 'recordatorios hoy', () => _ir(const PantallaRecordatorios())),
+      dato(_recordatoriosHoy, 'avisos hoy', () => _ir(const PantallaRecordatorios())),
       const SizedBox(width: 8),
       dato(pendientes, 'por hacer', () => _ir(PantallaListaNotas.listas())),
       const SizedBox(width: 8),

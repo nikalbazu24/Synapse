@@ -11,14 +11,14 @@ Future<void> main() async {
   }
   await Future<void>.delayed(const Duration(seconds: 3));
   if (!app.almacen.notas.any((n) => n.titulo.startsWith('Prueba tipo'))) {
-    final hora = DateTime.now().add(const Duration(seconds: 100));
+    final hora = DateTime.now().add(const Duration(seconds: 190));
     for (var i = 0; i < 3; i++) {
       app.almacen.guardarNota(Nota(
         id: app.almacen.nuevoId(),
         tipo: TipoNota.texto,
         titulo: 'Prueba tipo $i',
         espacioId: 'pie',
-        recordatorio: hora.add(Duration(seconds: 20 * i)),
+        recordatorio: hora.add(Duration(seconds: [0, 10, 75][i])),
         aviso: i,
       ));
     }

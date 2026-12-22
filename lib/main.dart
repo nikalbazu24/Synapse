@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:quick_actions/quick_actions.dart';
 
@@ -31,6 +32,7 @@ Future<void> main() async {
   runZonedGuarded(() async {
     WidgetsFlutterBinding.ensureInitialized();
     Errores.instalar();
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     // Si una parte falla, la app abre igual y el error queda en el reporte.
     Future<void> seguro(Future<void> f) => f.catchError((Object e, StackTrace s) {
           FlutterError.reportError(FlutterErrorDetails(exception: e, stack: s, library: 'inicio'));
@@ -167,7 +169,20 @@ class _SynapseAppState extends State<SynapseApp> {
         darkTheme: construirTema(ajustes, Brightness.dark),
         themeAnimationDuration: Movimiento.largo,
         themeAnimationCurve: Movimiento.curva,
-        builder: (context, child) => AvisoDeError(child: SinTecladoFantasma(child: child ?? const SizedBox())),
+        builder: (context, child) {
+          // La hora y la batería se ven sobre el papel, sin franja gris.
+          final iconos = Theme.of(context).brightness == Brightness.dark ? Brightness.light : Brightness.dark;
+          return AnnotatedRegion<SystemUiOverlayStyle>(
+            value: SystemUiOverlayStyle(
+              statusBarColor: Colors.transparent,
+              statusBarIconBrightness: iconos,
+              systemNavigationBarColor: Colors.transparent,
+              systemNavigationBarIconBrightness: iconos,
+              systemNavigationBarContrastEnforced: false,
+            ),
+            child: AvisoDeError(child: SinTecladoFantasma(child: child ?? const SizedBox())),
+          );
+        },
         home: const PantallaInicio(),
       ),
     );
