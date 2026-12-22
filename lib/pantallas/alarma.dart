@@ -93,7 +93,7 @@ class _PantallaAlarmaState extends State<PantallaAlarma> with SingleTickerProvid
     if (reducir) _latido.stop();
     return Scaffold(
       backgroundColor: const Color(0xFF16161D),
-      body: AnnotatedRegion<SystemUiOverlayStyle>(value: SystemUiOverlayStyle.light, child: SafeArea(
+      body: AnnotatedRegion<SystemUiOverlayStyle>(value: SystemUiOverlayStyle.light.copyWith(statusBarColor: Colors.transparent, systemNavigationBarColor: Colors.transparent), child: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(28, 48, 28, 28),
           child: Column(children: [

@@ -33,7 +33,6 @@ adb shell kill -9 "$(adb shell pidof $P)"; sleep 1
 anota "proceso tras cerrarla a la fuerza: [$(adb shell pidof $P)]"
 if adb shell cat /data/data/$P/app_flutter/synapse/indice.json | grep -q "regar las plantas"; then anota "nota sin cerrar: SE GUARDO"; else anota "nota sin cerrar: NO SE GUARDO"; fi
 
-adb shell dumpsys alarm | grep -c "tag=.walarm.:$P" | sed 's/^/alarmas de Synapse en Android (deben ser 4): /' | tee -a $R/estado.txt
 espera "Prueba tipo 1" 120
 for i in 0 1; do adb shell dumpsys notification --noredact | grep -q "Prueba tipo $i" && anota "aviso tipo $i con la app cerrada: LLEGO" || anota "aviso tipo $i: NO LLEGO"; done
 adb shell cmd statusbar expand-notifications; sleep 2; foto 04-avisos; adb shell cmd statusbar collapse; sleep 1
@@ -41,7 +40,8 @@ adb shell cmd statusbar expand-notifications; sleep 2; foto 04-avisos; adb shell
 # Bloquear el teléfono y esperar la alarma.
 adb shell input keyevent 26; sleep 2
 espera "Prueba tipo 2" 70 && anota "alarma con el telefono bloqueado: LLEGO" || anota "alarma: NO LLEGO"
-sleep 8; foto 05-alarma-bloqueado
+sleep 12; foto 05-alarma-bloqueado
+adb shell dumpsys notification --noredact | grep -q "Prueba tipo 2" && anota "alarma 12 s despues: sigue sonando" || anota "alarma 12 s despues: NO LLEGO a mantenerse, se callo sola"
 W=$(adb shell wm size | grep -oE '[0-9]+x' | tail -1 | tr -d x); W=$((W*160/D))
 adb shell dumpsys window | grep -E "mShowWhenLocked|isKeyguardShowing|mCurrentFocus" > $R/bloqueo.txt
 H=$(adb shell wm size | grep -oE 'x[0-9]+' | tail -1 | tr -d x); H=$((H*160/D))

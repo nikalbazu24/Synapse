@@ -261,9 +261,11 @@ class Recordatorios {
     final fecha = n.recordatorio;
     final activo = fecha != null && !n.hecho;
     final firma = activo ? '$fecha|${n.repetir}|${n.aviso}|$privada|$espacio|${n.tituloVisible}|${n.resumen}' : '';
-    if (_programado[n.id] == firma) return;
-    // Al abrir la app se respeta lo pospuesto (el número 7).
-    await _cancelar(n, alAbrir ? 7 : 8);
+    final antes = _programado[n.id];
+    if (antes == firma || (antes == null && !activo)) return;
+    // Al abrir la app no se cancela nada: la alarma que está sonando es la que la
+    // abrió, y cancelar la silenciaría. Programar con el mismo número reemplaza.
+    if (!alAbrir) await _cancelar(n, 8);
     _programado[n.id] = firma;
     if (!activo) return;
     if (n.repetir == 0 && !fecha.isAfter(DateTime.now())) return;
