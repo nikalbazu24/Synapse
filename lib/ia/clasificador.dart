@@ -243,5 +243,7 @@ class Clasificador {
     'acuerdate', 'nota', 'cosa', 'cosas', 'favor', 'ahora', 'entonces', 'vamos', 'voy', 'bueno',
     'cierto', 'casi', 'siempre', 'nunca', 'mientras', 'segun', 'semana', 'dia', 'dias', 'lunes',
     'martes', 'miercoles', 'jueves', 'viernes', 'sabado', 'domingo', 'enviar', 'revisar',
+    'recuerdame', 'recordarme', 'recordatorio', 'avisame', 'alarma', 'despiertame', 'minuto', 'minutos',
+    'hora', 'horas', 'tarde', 'noche', 'pasado', 'olvidar', 'olvides', 'urgente', 'importante',
   };
 }

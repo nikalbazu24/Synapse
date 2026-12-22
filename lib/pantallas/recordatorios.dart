@@ -10,6 +10,7 @@ import '../servicios/recordatorios.dart';
 import '../tema.dart';
 import '../widgets/aparecer.dart';
 import '../widgets/papel.dart';
+import 'actualizar.dart';
 import 'desbloqueo.dart';
 import 'editor.dart';
 import 'recordatorio.dart';
@@ -183,7 +184,7 @@ class _PantallaRecordatoriosState extends State<PantallaRecordatorios> {
             backgroundColor: t.fondo,
             elevation: 0,
             scrolledUnderElevation: 0,
-            title: Text('Recordatorios', style: letraTitulo(ajustes, size: 26, color: t.texto)),
+            title: Text('Avisos', style: letraTitulo(ajustes, size: 26, color: t.texto)),
             actions: [
               IconButton(
                 tooltip: _porEspacio ? 'Ordenar por fecha' : 'Agrupar por espacio',
@@ -202,6 +203,7 @@ class _PantallaRecordatoriosState extends State<PantallaRecordatorios> {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(20, 4, 20, 40),
               children: [
+                const AvisoActualizacion(),
                 _barra(t),
                 const SizedBox(height: 12),
                 // Filtro por espacio.

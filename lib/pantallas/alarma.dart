@@ -93,7 +93,7 @@ class _PantallaAlarmaState extends State<PantallaAlarma> with SingleTickerProvid
     if (reducir) _latido.stop();
     return Scaffold(
       backgroundColor: const Color(0xFF16161D),
-      body: SafeArea(
+      body: AnnotatedRegion<SystemUiOverlayStyle>(value: SystemUiOverlayStyle.light, child: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(28, 48, 28, 28),
           child: Column(children: [
@@ -134,10 +134,12 @@ class _PantallaAlarmaState extends State<PantallaAlarma> with SingleTickerProvid
                   onPressed: _posponer,
                   style: FilledButton.styleFrom(
                     backgroundColor: const Color(0xFF2C2C36),
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
                     minimumSize: const Size.fromHeight(60),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
                   ),
-                  child: const Text('Posponer 10 min', style: TextStyle(fontSize: 16)),
+                  child: const FittedBox(child: Text('Posponer 10 min', style: TextStyle(fontSize: 16))),
                 ),
               ),
               const SizedBox(width: 12),
@@ -159,7 +161,7 @@ class _PantallaAlarmaState extends State<PantallaAlarma> with SingleTickerProvid
             ),
           ]),
         ),
-      ),
+      )),
     );
   }
 }

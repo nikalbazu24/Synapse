@@ -44,6 +44,7 @@ Future<void> main() async {
       seguro(Recordatorios.iniciar()),
       seguro(actualizador.cargar()),
     ]);
+    if (actualizador.versionActual.isNotEmpty) Errores.version = actualizador.versionActual;
     runApp(const SynapseApp());
     unawaited(Recordatorios.reprogramarTodo(almacen.notas, almacen.datosAviso));
     unawaited(almacen.limpiarArchivos());

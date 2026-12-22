@@ -12,7 +12,7 @@ import 'package:url_launcher/url_launcher.dart';
 /// repositorio de GitHub de Synapse, y GitHub le avisa por correo a su dueño.
 class Errores {
   static const repo = 'nikalbazu24/Synapse';
-  static const version = '0.2';
+  static String version = '0.2';
   static final pendiente = ValueNotifier<String?>(null);
 
   static void instalar() {

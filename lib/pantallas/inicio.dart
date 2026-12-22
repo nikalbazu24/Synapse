@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 
 import '../main.dart';
@@ -8,7 +10,6 @@ import '../widgets/papel.dart';
 import '../widgets/pestanas.dart';
 import '../widgets/tarjeta_espacio.dart';
 import '../widgets/tarjeta_nota.dart';
-import 'actualizar.dart';
 import 'desbloqueo.dart';
 import 'editor.dart';
 import 'espacios.dart';
@@ -31,6 +32,22 @@ const double _anchoPestanas = 26;
 class _PantallaInicioState extends State<PantallaInicio> {
   final _scroll = ScrollController();
   bool _menuAbierto = false;
+
+  /// Lo último de ancho completo (la barra de captura, o el saludo si está oculta).
+  final _ancho = GlobalKey();
+  final _pila = GlobalKey();
+
+  /// Dónde termina, medido en la pantalla: así sirve con cualquier tamaño de letra.
+  double _bajoCaptura = 176;
+
+  void _medir() {
+    if (!mounted) return;
+    final barra = _ancho.currentContext?.findRenderObject() as RenderBox?;
+    final pila = _pila.currentContext?.findRenderObject() as RenderBox?;
+    if (barra == null || pila == null || !barra.hasSize || !barra.attached) return;
+    final fin = barra.localToGlobal(Offset(0, barra.size.height), ancestor: pila).dy + _scroll.offset + 18;
+    if ((fin - _bajoCaptura).abs() > 0.5) setState(() => _bajoCaptura = fin);
+  }
 
   @override
   void dispose() {
@@ -73,6 +90,7 @@ class _PantallaInicioState extends State<PantallaInicio> {
       builder: (context, _) {
         final t = Tinta.de(context);
         final raices = almacen.raices;
+        WidgetsBinding.instance.addPostFrameCallback((_) => _medir());
         var orden = 0;
         // El saludo y la barra de captura usan todo el ancho; lo de abajo deja
         // sitio a las pestañas laterales cuando están activadas.
@@ -80,9 +98,8 @@ class _PantallaInicioState extends State<PantallaInicio> {
             ? Padding(padding: const EdgeInsets.only(right: _anchoPestanas), child: w)
             : w;
         final bloques = <Widget>[
-          const AvisoActualizacion(),
-          Aparecer(orden: orden++, child: _encabezado(t)),
-          if (ajustes.verCaptura) Aparecer(orden: orden++, child: _barraCaptura(t)),
+          KeyedSubtree(key: ajustes.verCaptura ? null : _ancho, child: Aparecer(orden: orden++, child: _encabezado(t))),
+          if (ajustes.verCaptura) KeyedSubtree(key: _ancho, child: Aparecer(orden: orden++, child: _barraCaptura(t))),
           if (ajustes.verHoy) Aparecer(orden: orden++, child: junto(_hoy(t))),
           if (ajustes.verEspacios) Aparecer(orden: orden++, child: junto(_espacios(t, raices))),
           if (ajustes.verColecciones) Aparecer(orden: orden++, child: junto(_colecciones(t))),
@@ -99,7 +116,7 @@ class _PantallaInicioState extends State<PantallaInicio> {
             scroll: _scroll,
             child: SafeArea(
               bottom: false,
-              child: Stack(children: [
+              child: Stack(key: _pila, children: [
                 ListView.separated(
                   controller: _scroll,
                   padding: const EdgeInsets.fromLTRB(20, 16, 20, 120),
@@ -108,14 +125,13 @@ class _PantallaInicioState extends State<PantallaInicio> {
                   itemBuilder: (_, i) => bloques[i],
                 ),
                 if (ajustes.verPestanas)
-                  ListenableBuilder(
-                    listenable: actualizador,
-                    // Bajan si arriba está el aviso de versión nueva, para no tapar la barra de captura.
-                    builder: (_, pestanas) => AnimatedPositioned(
-                      duration: Movimiento.medio,
-                      curve: Movimiento.curva,
+                  // Empiezan justo debajo de la barra de captura y suben con ella al
+                  // deslizar, hasta quedar fijas arriba. Nunca la tapan.
+                  AnimatedBuilder(
+                    animation: _scroll,
+                    builder: (_, pestanas) => Positioned(
                       right: 0,
-                      top: (ajustes.verCaptura ? 176.0 : 104.0) + (actualizador.disponible != null ? 72 : 0),
+                      top: max(16, _bajoCaptura - (_scroll.hasClients ? _scroll.offset : 0)),
                       child: pestanas!,
                     ),
                     child: PestanasEspacios(
@@ -159,10 +175,28 @@ class _PantallaInicioState extends State<PantallaInicio> {
             onPressed: () => _ir(const PantallaBuscar()),
             icon: Icon(Icons.search_rounded, color: t.texto),
           ),
-          _Chip(
-            icono: Icons.edit_outlined,
-            texto: 'Editar inicio',
-            onTap: () => _ir(const PantallaPersonalizar()),
+          // Todos los avisos juntos: recordatorios de hoy y versiones nuevas.
+          ListenableBuilder(
+            listenable: actualizador,
+            builder: (_, __) {
+              final n = _recordatoriosHoy + (actualizador.disponible != null ? 1 : 0);
+              return IconButton(
+                tooltip: n == 0 ? 'Avisos' : 'Avisos: $n',
+                onPressed: () => _ir(const PantallaRecordatorios()),
+                icon: Badge(
+                  isLabelVisible: n > 0,
+                  label: Text('$n'),
+                  backgroundColor: const Color(0xFFE0613A),
+                  textColor: Colors.white,
+                  child: Icon(n > 0 ? Icons.notifications_active_outlined : Icons.notifications_none_rounded, color: t.texto),
+                ),
+              );
+            },
+          ),
+          IconButton(
+            tooltip: 'Editar inicio',
+            onPressed: () => _ir(const PantallaPersonalizar()),
+            icon: Icon(Icons.edit_outlined, color: t.texto),
           ),
         ],
       );
@@ -444,26 +478,7 @@ class _PantallaInicioState extends State<PantallaInicio> {
           setState(() => _menuAbierto = false);
           _scroll.animateTo(0, duration: Movimiento.largo, curve: Movimiento.curva);
         }, activo: true),
-        Expanded(
-          child: Semantics(
-            button: true,
-            label: 'Recordatorios',
-            child: InkResponse(
-              onTap: () => _ir(const PantallaRecordatorios()),
-              radius: 28,
-              child: SizedBox(
-                height: 52,
-                child: Badge(
-                  isLabelVisible: _recordatoriosHoy > 0,
-                  label: Text('$_recordatoriosHoy'),
-                  backgroundColor: const Color(0xFFE0613A),
-                  alignment: const AlignmentDirectional(0.35, -0.55),
-                  child: Center(child: Icon(Icons.notifications_none_rounded, color: t.textoBarra.withValues(alpha: 0.55))),
-                ),
-              ),
-            ),
-          ),
-        ),
+        item(Icons.auto_stories_outlined, 'Espacios', () => _ir(const PantallaEspacios())),
         Expanded(
           child: Semantics(
             button: true,
@@ -484,37 +499,8 @@ class _PantallaInicioState extends State<PantallaInicio> {
             ),
           ),
         ),
-        item(Icons.auto_stories_outlined, 'Espacios', () => _ir(const PantallaEspacios())),
         item(Icons.tune_rounded, 'Personalizar', () => _ir(const PantallaPersonalizar())),
       ]),
-    );
-  }
-}
-
-class _Chip extends StatelessWidget {
-  const _Chip({required this.icono, required this.texto, required this.onTap});
-  final IconData icono;
-  final String texto;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = Tinta.de(context);
-    return Material(
-      color: t.superficie,
-      shape: StadiumBorder(side: BorderSide(color: t.borde)),
-      child: InkWell(
-        customBorder: const StadiumBorder(),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Icon(icono, size: 16, color: t.texto),
-            const SizedBox(width: 6),
-            Text(texto, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: t.texto)),
-          ]),
-        ),
-      ),
     );
   }
 }

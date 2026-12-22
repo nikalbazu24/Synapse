@@ -88,7 +88,7 @@ class _PantallaEditorState extends State<PantallaEditor> {
     super.initState();
     _esNueva = widget.nota == null;
     // Si sales de la app sin tocar "volver", la nota ya queda guardada.
-    _ciclo = AppLifecycleListener(onHide: _autoguardar);
+    _ciclo = AppLifecycleListener(onHide: _alSalirDeLaApp);
     _nota = widget.nota ??
         widget.notaNueva ??
         Nota(
@@ -191,6 +191,24 @@ class _PantallaEditorState extends State<PantallaEditor> {
       _pensar();
       _autoguardar();
     });
+  }
+
+  /// "Recuérdame regar las plantas en 40 minutos": pone el aviso. Devuelve qué entendió.
+  RecordatorioDetectado? _ponerRecordatorio() {
+    if (_nota.recordatorio != null || _recordatorioDescartado) return null;
+    final r = detectarRecordatorio('${_titulo.text}\n${_nota.cuerpo}', DateTime.now());
+    if (!r.esRecordatorio || r.fecha == null) return null;
+    _nota.recordatorio = r.fecha!.fecha;
+    _nota.aviso = r.aviso;
+    _nota.hecho = false;
+    return r;
+  }
+
+  /// Si sales de la app sin tocar "volver", el aviso queda puesto igual.
+  void _alSalirDeLaApp() {
+    if (_saliendo) return;
+    if (_ponerRecordatorio() != null && mounted) setState(() {});
+    _autoguardar();
   }
 
   /// Una nota sin texto pero con recordatorio también cuenta.
@@ -551,12 +569,9 @@ class _PantallaEditorState extends State<PantallaEditor> {
       aviso = 'Recordatorio guardado: ${describirFecha(_nota.recordatorio!)}';
     } else {
       // Sinapsis revisa si la nota es un recordatorio ("recuérdame pagar la luz mañana a las 9").
-      if (_nota.recordatorio == null && !_recordatorioDescartado) {
-        final r = detectarRecordatorio('${_titulo.text}\n${_nota.cuerpo}', DateTime.now());
-        if (r.esRecordatorio && r.fecha != null) {
-          _nota.recordatorio = r.fecha!.fecha;
-          _nota.aviso = r.aviso;
-          _nota.hecho = false;
+      {
+        final r = _ponerRecordatorio();
+        if (r != null) {
           if (_nota.titulo.trim().isEmpty) _nota.titulo = r.titulo;
           aviso = 'Sinapsis lo convirtió en ${Recordatorios.nombresAviso[r.aviso].toLowerCase()}: ${describirFecha(r.fecha!.fecha)}';
           await Recordatorios.pedirPermiso(exacta: true);

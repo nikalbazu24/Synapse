@@ -131,7 +131,7 @@ class AvisoActualizacion extends StatelessWidget {
           child: v == null
               ? const SizedBox(width: double.infinity)
               : Padding(
-                  padding: const EdgeInsets.only(bottom: 2),
+                  padding: const EdgeInsets.only(bottom: 10),
                   child: Material(
                     color: acento,
                     borderRadius: BorderRadius.circular(ajustes.radio * 0.8),

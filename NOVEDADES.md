@@ -1,19 +1,19 @@
-## Synapse 0.2 · Recordatorios + actualizaciones arregladas
+Versión de arreglos: los recordatorios ahora sí avisan.
 
-**Importante, solo esta vez:** las versiones anteriores se firmaban con una llave distinta en cada compilación, por eso Android decía "No se instaló la app" al actualizar. Desde esta versión la llave es siempre la misma.
-Para pasar a esta versión: **desinstala Synapse y luego instala este APK**. Desinstalar borra las notas de prueba que tengas. Desde aquí, las próximas versiones se instalan encima, sin perder nada, desde Personalizar › Actualizaciones.
+**Arreglado**
+- Los recordatorios no llegaban. Había dos fallas y además la app no te decía nada. Ahora llegan con la app cerrada y con el teléfono bloqueado.
+- Notas y recordatorios que se perdían: se guardan mientras escribes, aunque salgas sin tocar volver. Un recordatorio sin texto también se guarda.
+- La pantalla que quedaba cortada por la mitad al volver a la app.
+- Si un archivo se daña, la app recupera la copia anterior.
+- Los recordatorios de espacios con candado ya no desaparecen de la lista: salen como "Recordatorio privado".
+- La app ya no queda a la vista sobre la pantalla bloqueada. Solo aparece mientras suena una alarma.
 
+**Nuevo**
+- La campana está arriba y junta todos los avisos. Editar inicio es solo un lápiz.
+- Las pestañas de los espacios empiezan siempre debajo de la barra de captura.
+- Entiende "en 10 minutos", "en media hora" y "a las 9 pm".
+- Personalizar › Avisos y alarmas: revisa los permisos y prueba cada aviso en 10 segundos.
 
-Se instala desde la app (Personalizar › Actualizaciones) o descargando el `.apk` de abajo.
-
-**Qué hay de nuevo**
-- **Sección Recordatorios** (campana en la barra de abajo): ordenados en Atrasados, Hoy, Mañana y Próximos, o agrupados por espacio. Se filtran por espacio, se marcan como hechos con un toque y se quitan deslizando hacia la izquierda.
-- **Barra "Recuérdame…":** escribe "recuérdame pagar la luz mañana a las 9" y Sinapsis entiende qué, cuándo y en qué espacio va.
-- **Tres tipos de aviso:**
-  - **Notificación:** aviso normal.
-  - **Alerta:** con sonido y vibración fuertes.
-  - **Alarma:** suena como despertador hasta apagarla, también con el teléfono bloqueado, con pantalla de Posponer y Apagar.
-- Los avisos traen los botones **Posponer 10 min** y **Hecho**.
-- **Detección en notas rápidas:** si escribes una nota como "tengo que llamar al apoderado el jueves a las 10", Sinapsis la convierte sola en recordatorio al guardarla. Las palabras "alarma" o "despiértame" la vuelven alarma; "urgente" o "importante", alerta.
-- **Recordatorios dentro de cada espacio:** al abrir un espacio, sus recordatorios aparecen arriba en su propio apartado.
-- Acceso directo nuevo: **Recordatorio** al mantener presionado el ícono.
+**Más liviana**
+- El instalador pesa bastante menos, y las fotos usan menos memoria.
+- Se borran solos los instaladores viejos y los audios y fotos que ya no usa ninguna nota.
